@@ -2,7 +2,15 @@
 
 Ab Erweiterung 0.3.14 empfängt die Oberfläche Zustandsänderungen über eine dauerhafte Verbindung (`/api/events`, [Server-Sent Events](begriffe/README.md#sse)). Der Server prüft den aktuellen Zustand alle 5 ms und sendet Änderungen sofort weiter. Die bisherigen Abfragen alle 250 ms konnten kurze Ein-/Aus-Phasen verpassen und langsames oder unregelmäßiges Blinken vortäuschen.
 
-Auch die zusätzliche Pause von 20 ms nach jedem `loop()`-Durchlauf entfällt bei zeitgesteuerten Schleifen. `delay(20)` bleibt eine Wartezeit von 20 ms im C++-Programm. Während `delay()` sowie nach `setup()` und `loop()` werden Zustände übertragen. Bei einem FreeRTOS-Task mit `vTaskDelay(20)` muss die Hauptschleife weiterlaufen, damit der aktuelle Task-Zustand übernommen wird.
+Auch die zusätzliche Pause von 20 ms nach jedem `loop()`-Durchlauf entfällt bei zeitgesteuerten Schleifen. `delay(20)` bleibt eine Wartezeit von 20 ms im C++-Programm. Während `delay()` in der Hauptschleife sowie nach `setup()` und `loop()` werden Zustände übertragen. Die Oberfläche übernimmt Task-Ausgaben beim nächsten solchen Zustandsbericht.
+
+## Thread-Prioritäten
+
+Sobald das Programm Tasks ausführt, erscheint in der Weboberfläche **Thread-Prioritäten**. Aufklappen zeigt bis zu 16 Ausführungswechsel in Reihenfolge. Die Balken vergleichen die Prioritätswerte. Ihre Länge gibt keine Laufzeit an.
+
+Der Desktop-Simulator berücksichtigt die Priorität aus `xTaskCreate(..., prioritaet, ...)`. Unter den bereiten Tasks läuft zuerst der mit dem höheren Zahlenwert. Bei gleicher Priorität kann `taskYIELD()` oder `vTaskDelay(0)` an einen wartenden Task übergeben. Mit `vTaskDelay(20)` wartet der Task mindestens 20 ms und gibt anderen bereiten Tasks währenddessen Zeit.
+
+`setup()` und `loop()` laufen im simulierten Arduino-Haupttask mit Priorität 1. Wenn der Twin auf die nächsten Eingaben wartet, gibt der Haupttask den Scheduler frei. Taskwechsel erfolgen im Modell an definierten Stellen, etwa beim Warten, beim Start eines höher priorisierten Tasks oder beim Ende einer Taskfunktion. Eine rechenintensive Endlosschleife ohne solche Stellen kann andere Tasks blockieren. Für präemptives Verhalten und genaues Zeitverhalten ist ein Test am ESP32 nötig.
 
 20 ms ein und 20 ms aus ergeben eine volle Periode von 40 ms, also ungefähr 25 Blinkzyklen pro Sekunde. Das kann bereits wie Flimmern wirken. Bildschirmfrequenz, Betriebssystem, Browser und Rechnerlast begrenzen die Darstellung; der Digital Twin ist keine Echtzeitsimulation und kein Messgerät für exakte Signalzeiten. Unterbrechungen und blockierte Hauptschleifen können weiterhin Änderungen verdecken. Der Simulator verlangsamt den Blinkcode nicht absichtlich, um die Phasen besser sichtbar zu machen.
 

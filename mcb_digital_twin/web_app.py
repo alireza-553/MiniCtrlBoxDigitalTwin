@@ -71,6 +71,7 @@ class SimulationController:
             "program_path": self.program.project or self.program_path,
             "program_error": self.program.error,
             "program_debug": self.program.debug if running else None,
+            "task_trace": snapshot.get("task_trace", []),
             "module_connected": self.module_connected,
             "slb_connected": self.slb_connected,
             "keypad_connected": self.keypad_connected,
@@ -364,11 +365,24 @@ body{max-width:1400px;margin:auto}.tabs{display:flex;gap:6px;border-bottom:1px s
 .main-unit .unit-rgb{left:85%}
 .main-unit .unit-number{font-size:26cqw}
 @media(max-width:780px){.connection-layout{--main-unit-size:min(340px,calc(100vw - 108px))}}
+.task-schedule{margin:0 0 18px;padding:12px 14px;border:1px solid #34495e;border-radius:10px;background:#17222c;color:#e1eaf1}
+.task-schedule summary{cursor:pointer;font-weight:650}
+.task-schedule p{margin:.65em 0;color:#aab7c4;font-size:.85rem}
+.task-schedule ol{margin:.5em 0;padding-left:2.4em}
+.task-schedule li{padding:3px 0;font-size:.85rem}
+.task-row{display:grid;grid-template-columns:minmax(7em,12em) 1fr;align-items:center;gap:10px}
+.task-label{overflow-wrap:anywhere}
+.task-bar{height:9px;min-width:4px;border-radius:4px;background:#74cbb6}
 </style></head><body>
 <h1>MiniCtrlBox – digitaler Zwilling</h1>
 <p id="program-banner" class="program-banner" role="status">Kein Anwenderprogramm läuft · Alle Ampeln aus</p>
 <div class="buttons"><button id="twin-restart" onclick="restartTwin()" title="Twin und zuletzt geladenes Programm neu starten; EEPROM bleibt erhalten">Twin neu starten</button></div>
 <p id="twin-status" class="status" role="status" aria-live="polite"></p>
+<details id="task-schedule" class="task-schedule" hidden>
+<summary>Thread-Prioritäten</summary>
+<p>Letzte Ausführungswechsel, ältester zuerst. Die Balkenlänge zeigt die Priorität.</p>
+<ol id="task-trace" aria-label="Reihenfolge der ausgeführten Tasks"></ol>
+</details>
 <div class="connection-toolbar" role="group" aria-label="Erweiterung mit MiniCtrlBox verbinden">
 <span class="connection-source">MiniCtrlBox</span><span class="connection-arrow" aria-hidden="true">&#8596;</span>
 <div class="connection-options">
@@ -591,7 +605,26 @@ function renderConnection(id,name,connected){
  $(id+'-status').textContent=connected?'Verbunden':'Getrennt';
  button.title=connected?name+' von MiniCtrlBox trennen':name+' mit MiniCtrlBox verbinden';
 }
+let renderedTaskTrace='';
+function renderTaskTrace(trace){
+ const key=JSON.stringify(trace);
+ if(key===renderedTaskTrace)return;
+ renderedTaskTrace=key;
+ $('task-schedule').hidden=!trace.length;
+ const maxPriority=Math.max(1,...trace.map(task=>task.priority));
+ $('task-trace').replaceChildren(...trace.map(task=>{
+  const item=document.createElement('li');
+  const row=document.createElement('div');row.className='task-row';
+  const label=document.createElement('span');label.className='task-label';
+  label.textContent=task.name+' · Priorität '+task.priority;
+  const bar=document.createElement('span');bar.className='task-bar';
+  bar.setAttribute('aria-hidden','true');bar.style.width=(100*task.priority/maxPriority)+'%';
+  row.append(label,bar);item.append(row);
+  return item;
+ }));
+}
 function render(){
+ renderTaskTrace(state.task_trace||[]);
  const coupledModule=state.module_connected?'module2':state.slb_connected?'module3':state.keypad_connected?'module4':null;syncCoupling(coupledModule);$('connection-layout').classList.toggle('coupled',!!coupledModule);$('connection-layout').setAttribute('aria-label',coupledModule?couplingPartners[coupledModule].title:'MiniCtrlBox und Erweiterungen');
  const connected=state.module_connected;renderConnection('connection','Kreuzungsmodul',connected);
  $('module-2').classList.toggle('linked',connected);$('module-2').classList.toggle('unlinked',!connected);$('module-2-status').textContent=connected?'Mit MiniCtrlBox verbunden · betriebsbereit':'Nicht verbunden · inaktiv';

@@ -24,7 +24,15 @@ ARDUINO = r'''
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <algorithm>
+#include <condition_variable>
+#include <cstdlib>
+#include <deque>
+#include <memory>
+#include <mutex>
+#include <string>
 #include <thread>
+#include <vector>
 constexpr int OUTPUT=1, INPUT=0, INPUT_PULLUP=2, HIGH=1, LOW=0;
 using gpio_num_t=int;
 inline std::array<std::atomic<int>,32> twinPins{};
@@ -43,14 +51,102 @@ inline unsigned long millis() {
  static auto start=std::chrono::steady_clock::now();
  return (unsigned long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-start).count();
 }
+namespace twinTasks {
+using Clock = std::chrono::steady_clock;
+struct Task {
+ unsigned priority;
+ std::string name;
+ unsigned id = 0;
+ Clock::time_point readyAt{};
+};
+
+struct Dispatch {
+ unsigned id, priority;
+ std::string name;
+};
+
+// The host threads retain their C++ stacks. Only the selected task runs
+// user code, and it hands over control at the adapter's scheduling points.
+struct Scheduler {
+ std::mutex mutex;
+ std::condition_variable changed;
+ std::vector<Task*> waiting;
+ Task* running = nullptr;
+ unsigned lastTaskId = 0;
+ std::deque<Dispatch> trace;
+
+ void awaitTurn(Task& task, std::unique_lock<std::mutex>& lock) {
+  for (;;) {
+   const auto now = Clock::now();
+   Task* next = nullptr;
+   auto wake = Clock::time_point::max();
+   if (!running) {
+    for (auto* candidate : waiting) {
+     if (candidate->readyAt > now) wake = std::min(wake, candidate->readyAt);
+     else if (!next || candidate->priority > next->priority) next = candidate;
+    }
+    if (next == &task) {
+     waiting.erase(std::find(waiting.begin(), waiting.end(), next));
+     running = next;
+     if (lastTaskId && (trace.empty() || trace.back().id != next->id)) {
+      trace.push_back({next->id, next->priority, next->name});
+      if (trace.size() > 16) trace.pop_front();
+     }
+     return;
+    }
+   }
+   if (wake == Clock::time_point::max()) changed.wait(lock);
+   else changed.wait_until(lock, wake);
+  }
+ }
+
+ void acquire(Task& task) {
+  std::unique_lock<std::mutex> lock(mutex);
+  task.readyAt = Clock::now();
+  waiting.push_back(&task);
+  changed.notify_all();
+  awaitTurn(task, lock);
+ }
+
+ void release() {
+  std::lock_guard<std::mutex> lock(mutex);
+  running = nullptr;
+  changed.notify_all();
+ }
+
+ void pause(Task& task, Clock::duration duration) {
+  std::unique_lock<std::mutex> lock(mutex);
+  task.readyAt = Clock::now() + duration;
+  waiting.push_back(&task);
+  running = nullptr;
+  changed.notify_all();
+  awaitTurn(task, lock);
+ }
+};
+
+inline Scheduler scheduler;
+inline thread_local Task* current = nullptr;
+inline void pause(Clock::duration duration) {
+ if (current) scheduler.pause(*current, duration);
+ else std::this_thread::sleep_for(duration);
+}
+}
+
 inline void (*twinDuringDelay)()=nullptr;
+inline thread_local bool twinRunnerThread=false;
 inline void delay(unsigned long ms) {
- const auto end=std::chrono::steady_clock::now()+std::chrono::milliseconds(ms);
- while(std::chrono::steady_clock::now()<end){
-  if(twinDuringDelay)twinDuringDelay();
-  const auto remaining=end-std::chrono::steady_clock::now();
-  if(remaining<=std::chrono::steady_clock::duration::zero())break;
-  std::this_thread::sleep_for(remaining<std::chrono::milliseconds(100)?remaining:std::chrono::milliseconds(100));
+ using namespace std::chrono;
+ const auto duration=milliseconds(ms);
+ if(!twinRunnerThread || !twinDuringDelay || ms==0) {
+  twinTasks::pause(duration);
+  return;
+ }
+ const auto end=twinTasks::Clock::now()+duration;
+ while(twinTasks::Clock::now()<end){
+  twinDuringDelay();
+  const auto remaining=end-twinTasks::Clock::now();
+  if(remaining<=twinTasks::Clock::duration::zero())break;
+  twinTasks::pause(std::min(remaining,duration_cast<twinTasks::Clock::duration>(milliseconds(100))));
  }
 }
 using TaskFunction_t=void (*)(void*);
@@ -59,17 +155,42 @@ using BaseType_t=int;
 using UBaseType_t=unsigned;
 constexpr BaseType_t pdPASS=1, pdFAIL=0;
 inline void vTaskDelay(unsigned long ms) {
- std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+ if(twinRunnerThread) delay(ms);
+ else twinTasks::pause(std::chrono::milliseconds(ms));
 }
-inline BaseType_t xTaskCreate(TaskFunction_t function,const char*,uint32_t,void* parameter,UBaseType_t,TaskHandle_t* handle) {
+inline void taskYIELD() { vTaskDelay(0); }
+inline BaseType_t xTaskCreate(TaskFunction_t function,const char* name,uint32_t,void* parameter,UBaseType_t priority,TaskHandle_t* handle) {
  if(!function)return pdFAIL;
  try {
-  std::thread(function,parameter).detach();
+  using namespace twinTasks;
+  auto task=std::make_shared<Task>(Task{priority, name && *name ? std::string(name).substr(0,32) : "Task"});
+  std::unique_lock<std::mutex> lock(scheduler.mutex);
+  task->id=scheduler.lastTaskId+1;
+  task->readyAt=Clock::now();
+  scheduler.waiting.push_back(task.get());
+  try {
+   std::thread([task,function,parameter] {
+    {
+     std::unique_lock<std::mutex> lock(scheduler.mutex);
+     scheduler.awaitTurn(*task, lock);
+    }
+    current=task.get();
+    function(parameter);
+    scheduler.release();
+   }).detach();
+  } catch(...) {
+   scheduler.waiting.pop_back();
+   throw;
+  }
+  scheduler.lastTaskId=task->id;
+  scheduler.changed.notify_all();
+  lock.unlock();
   if(handle)*handle=nullptr;
-  return pdPASS;
  } catch(...) {
   return pdFAIL;
  }
+ if(twinTasks::current && priority>twinTasks::current->priority) taskYIELD();
+ return pdPASS;
 }
 '''
 
@@ -191,7 +312,14 @@ void snapshot(bool waiting=false){
   for(size_t i=0;i<twinEEPROM.size();i++){if(i)std::cout<<',';std::cout<<unsigned(twinEEPROM[i]);}
   std::cout<<"]}";twinStorageDirty=false;
  }
- std::cout<<",\"can_tx\":[";bool first=true;
+ std::cout<<",\"task_trace\":[";bool first=true;
+ for(const auto& dispatch:twinTasks::scheduler.trace){
+  if(!first)std::cout<<',';
+  first=false;
+  std::cout<<"{\"id\":"<<dispatch.id<<",\"priority\":"<<dispatch.priority<<",\"name\":";
+  quoted(dispatch.name);std::cout<<'}';
+ }
+ std::cout<<"],\"can_tx\":[";first=true;
  while(!twinCANOutgoing.empty()){auto frame=twinCANOutgoing.front();twinCANOutgoing.pop_front();if(!first)std::cout<<',';first=false;
   std::cout<<"{\"id\":"<<frame.id<<",\"extended\":"<<(frame.extended?"true":"false")<<",\"data\":[";
   for(int i=0;i<frame.size;i++){if(i)std::cout<<',';std::cout<<unsigned(frame.data[i]);}std::cout<<"]}";
@@ -208,9 +336,19 @@ int main(int argc,char** argv){
  std::cin.ignore(100000,'\n');
  if(argc>1&&std::string(argv[1])=="--debug-wait"){std::string gate;if(!std::getline(std::cin,gate)||gate!="go")return 0;}
  twinDuringDelay=[](){snapshot(true);};
+ twinTasks::Task mainTask{1, "loopTask"};
+ twinTasks::current=&mainTask;
+ twinRunnerThread=true;
+ twinTasks::scheduler.acquire(mainTask);
  setup();snapshot();int left,right,oopSwitches,oopConnected,slbSwitches,slbConnected,keyPadKey,keyPadConnected;
  unsigned count;
- while(std::cin>>left>>right>>oopSwitches>>oopConnected>>slbSwitches>>slbConnected>>keyPadKey>>keyPadConnected>>project>>count){
+ for(;;){
+  twinTasks::scheduler.release();
+  if(!(std::cin>>left>>right>>oopSwitches>>oopConnected>>slbSwitches>>slbConnected>>keyPadKey>>keyPadConnected>>project>>count)){
+   // The host closed the protocol stream. User tasks may run forever.
+   std::_Exit(0);
+  }
+  twinTasks::scheduler.acquire(mainTask);
   button(0,left!=0);button(3,right!=0);
   if(oopConnected)switches(twinSwitches,oopSwitches,twinOOPInterruptMask,twinOOPInterruptFlags,twinOOPInterruptCallback);else twinSwitches=0;
   if(slbConnected)switches(twinSLBSwitches,slbSwitches,twinSLBInterruptMask,twinSLBInterruptFlags,twinSLBInterruptCallback);else twinSLBSwitches=0;
@@ -336,6 +474,9 @@ class NativeProgram:
             self.can_pending.append((identifier, payload))
 
     def _peripheral_output(self, snapshot):
+        for entry in snapshot.get("task_trace", []):
+            # The C++ protocol escapes UTF-8 names byte by byte.
+            entry["name"] = entry["name"].encode("latin-1").decode("utf-8", errors="replace")
         storage = snapshot.pop("storage", None)
         if storage is not None:
             with self.peripheral_lock:
