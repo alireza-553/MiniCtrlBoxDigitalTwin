@@ -371,6 +371,12 @@ body{max-width:1400px;margin:auto}.tabs{display:flex;gap:6px;border-bottom:1px s
 .task-schedule{margin:0 0 18px;padding:12px 14px;border:1px solid #34495e;border-radius:10px;background:#17222c;color:#e1eaf1}
 .task-schedule summary{cursor:pointer;font-weight:650}
 .task-schedule p{margin:.65em 0;color:#aab7c4;font-size:.85rem}
+.task-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:10px 0}
+.task-controls label{display:flex;align-items:center;gap:7px}
+.task-controls select,.task-controls button{font:inherit;padding:5px 9px;color:#e1eaf1;background:#202d39;border:1px solid #51677b;border-radius:6px}
+.task-controls button[aria-pressed=true]{border-color:#ffd376}
+.task-legend{display:flex;flex-wrap:wrap;gap:6px 14px}
+.task-legend span::before{content:"";display:inline-block;width:.72em;height:.72em;margin-right:.4em;border-radius:2px;background:var(--swatch)}
 .task-grid{overflow-x:auto;padding-bottom:6px}
 .task-grid:focus-visible{outline:2px solid #8ed2ff;outline-offset:2px}
 .task-chart{padding-right:1.25rem;font-size:.85rem}
@@ -380,7 +386,9 @@ body{max-width:1400px;margin:auto}.tabs{display:flex;gap:6px;border-bottom:1px s
 .task-priority{display:block;color:#b4c6d9;font-size:.75rem}
 .task-track{position:relative;overflow:hidden;min-height:2rem;border:1px solid #465b70;border-top:0;background:#121e28}
 .task-track::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent calc(100% - 1px),#51677b 0) 0 0/var(--tick-width) 100%}
-.task-period{position:absolute;inset-block:0;min-width:1px;background:#91babd}
+.task-period{position:absolute;inset-block:3px;min-width:1px;background:#8ccbc4}
+.task-period.task-main{background:#8eacc8}
+.task-period.task-idle{min-width:0;background:#64778d}
 .task-period.interrupted{box-shadow:inset -3px 0 #ffd376;z-index:1}
 .task-unrecorded{position:absolute;inset-block:0;left:0;background:repeating-linear-gradient(135deg,#263646 0 4px,#1c2b39 4px 8px)}
 .task-ticks{position:relative;height:1.65rem;margin-top:4px;color:#b4c6d9;font-variant-numeric:tabular-nums}
@@ -392,7 +400,13 @@ body{max-width:1400px;margin:auto}.tabs{display:flex;gap:6px;border-bottom:1px s
 <p id="twin-status" class="status" role="status" aria-live="polite"></p>
 <details id="task-schedule" class="task-schedule" hidden>
 <summary>Thread-Prioritäten</summary>
-<p>Die letzten zwei Sekunden deines C++-Programms im Twin. Gelb markiert Unterbrechungen. Leere Flächen über alle Zeilen zeigen Leerlauf. Schraffierte Bereiche liegen außerhalb der Aufzeichnung.</p>
+<div class="task-controls">
+<label>Zeitfenster <select id="task-window">
+<option value="2000000">2 s</option><option value="500000">500 ms</option><option value="100000">100 ms</option>
+</select></label>
+<button id="task-freeze" type="button" aria-pressed="false">Ansicht anhalten</button>
+</div>
+<p class="task-legend"><span style="--swatch:#8ccbc4">Task läuft</span><span style="--swatch:#64778d">Leerlauf</span><span style="--swatch:#ffd376">Unterbrechung</span><span style="--swatch:repeating-linear-gradient(135deg,#51677b 0 2px,#1c2b39 2px 4px)">Keine Aufzeichnung</span></p>
 <div class="task-grid" tabindex="0" role="region" aria-label="Task-Zeitraster">
 <div class="task-chart" id="task-trace"></div>
 </div>
@@ -620,14 +634,16 @@ function renderConnection(id,name,connected){
  $(id+'-status').textContent=connected?'Verbunden':'Getrennt';
  button.title=connected?name+' von MiniCtrlBox trennen':name+' mit MiniCtrlBox verbinden';
 }
-const taskWindowUs=2000000;
 let taskRun=null,lastTaskPaint=-Infinity;
+let displayedTasks=null, frozenTasks=null;
 const knownTasks=new Map();
-function renderTaskTrace(trace,now,recordedFrom,run){
+function renderTaskTrace(trace,now,recordedFrom,run,force=false){
  if(run!==taskRun||!trace.length){
   knownTasks.clear();
   taskRun=run;
   lastTaskPaint=-Infinity;
+  displayedTasks=frozenTasks=null;
+  updateTaskFreezeButton();
  }
  $('task-schedule').hidden=!trace.length;
  const chart=$('task-trace');
@@ -637,31 +653,43 @@ function renderTaskTrace(trace,now,recordedFrom,run){
  }
  for(const {id,name,priority} of trace)knownTasks.set(id,{id,name,priority});
  knownTasks.set(0,{id:0,name:'loopTask',priority:1});
+ if(frozenTasks && !force)return;
  const paintTime=performance.now();
- if(paintTime-lastTaskPaint<100)return;
+ if(!force && paintTime-lastTaskPaint<100)return;
  lastTaskPaint=paintTime;
+ const taskWindowUs=Number($('task-window').value);
+ const frame=frozenTasks||{trace,now,recordedFrom,tasks:[...knownTasks.values()],run};
+ displayedTasks=frame;
+ ({trace,now,recordedFrom}=frame);
  const start=now-taskWindowUs;
  const position=time=>Math.max(0,Math.min(100,(time-start)/taskWindowUs*100));
  const intervalsById=new Map();
+ let previousEnd=Math.max(start,recordedFrom);
+ const idle=[];
  for(const task of trace){
   const end=task.end_us<0?now:task.end_us;
   if(end<start||task.start_us>now)continue;
+  if(task.start_us>previousEnd)idle.push({start_us:previousEnd,end:task.start_us});
+  previousEnd=Math.max(previousEnd,end);
   if(!intervalsById.has(task.id))intervalsById.set(task.id,[]);
   intervalsById.get(task.id).push({...task,end});
  }
+ if(previousEnd<now)idle.push({start_us:previousEnd,end:now});
+ intervalsById.set(-1,idle);
  const summary=$('task-interruption');
  const interruption=trace.findLast(entry=>entry.interrupted_by&&entry.end_us>=start);
  summary.hidden=!interruption;
  summary.textContent=interruption?interruption.interrupted_by+' unterbricht '+interruption.name+'.':'';
  const timeFormat=new Intl.NumberFormat('de-DE',{maximumFractionDigits:1});
  const ms=time=>timeFormat.format(time/1000);
- const tasks=[...knownTasks.values()].sort((a,b)=>b.priority-a.priority||a.id-b.id);
+ const tasks=[...frame.tasks].sort((a,b)=>b.priority-a.priority||a.id-b.id);
+ tasks.push({id:-1,name:'Leerlauf'});
  chart.style.setProperty('--tick-width','12.5%');
  const lanes=tasks.map(task=>{
   const lane=document.createElement('div');lane.className='task-lane';
   const label=document.createElement('div');label.className='task-label';label.textContent=task.name;
   const priority=document.createElement('span');priority.className='task-priority';
-  priority.textContent='Priorität '+task.priority;label.append(priority);
+  priority.textContent=task.id===-1?'Kein Task aktiv':'Priorität '+task.priority;label.append(priority);
   const track=document.createElement('div');track.className='task-track';
   if(recordedFrom>start){
    const gap=document.createElement('span');gap.className='task-unrecorded';
@@ -669,6 +697,8 @@ function renderTaskTrace(trace,now,recordedFrom,run){
   }
   for(const interval of intervalsById.get(task.id)||[]){
    const period=document.createElement('span');period.className='task-period';
+   if(task.id===0)period.classList.add('task-main');
+   if(task.id===-1)period.classList.add('task-idle');
    period.style.left=position(interval.start_us)+'%';
    period.style.width=(position(interval.end)-position(interval.start_us))+'%';
    period.title=task.name+' · '+ms(interval.start_us)+' bis '+ms(interval.end)+' ms seit Start';
@@ -687,11 +717,26 @@ function renderTaskTrace(trace,now,recordedFrom,run){
  const ticks=document.createElement('div');ticks.className='task-ticks';
  for(let index=0;index<=4;index++){
   const tick=document.createElement('span');tick.className='task-tick';
-  tick.style.left=(index*25)+'%';tick.textContent=index===4?'Jetzt':String(-2000+index*500);
+  tick.style.left=(index*25)+'%';
+  tick.textContent=index===4?(frozenTasks?'Aufnahme':'Jetzt'):String((-taskWindowUs+taskWindowUs*index/4)/1000);
   ticks.append(tick);
  }
  axis.append(axisLabel,ticks);chart.replaceChildren(...lanes,axis);
 }
+function updateTaskFreezeButton(){
+ const button=$('task-freeze');
+ button.setAttribute('aria-pressed',String(!!frozenTasks));
+ button.textContent=frozenTasks?'Live weiter':'Ansicht anhalten';
+}
+function repaintTaskTrace(){
+ renderTaskTrace(state.task_trace||[],state.task_clock_us||0,state.task_trace_start_us||0,state.task_process_id??null,true);
+}
+$('task-window').addEventListener('change',repaintTaskTrace);
+$('task-freeze').addEventListener('click',()=>{
+ frozenTasks=frozenTasks?null:displayedTasks;
+ updateTaskFreezeButton();
+ repaintTaskTrace();
+});
 function render(){
  renderTaskTrace(state.task_trace||[],state.task_clock_us||0,state.task_trace_start_us||0,state.task_process_id??null);
  const coupledModule=state.module_connected?'module2':state.slb_connected?'module3':state.keypad_connected?'module4':null;syncCoupling(coupledModule);$('connection-layout').classList.toggle('coupled',!!coupledModule);$('connection-layout').setAttribute('aria-label',coupledModule?couplingPartners[coupledModule].title:'MiniCtrlBox und Erweiterungen');
