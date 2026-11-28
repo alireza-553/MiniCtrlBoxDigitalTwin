@@ -86,13 +86,22 @@ class CEeprom {
  unsigned address_;
 public:
  CEeprom(unsigned address=0x50):address_(address){}
+ bool begin(){return isPresent();}
  bool isPresent()const{return true;}
  unsigned getAddress()const{return address_;}
  unsigned getFreeSpace()const{return 4096;}
  std::string readProjectName()const{return twinProjectName;}
  void writeProjectName(const std::string& value){twinProjectName=value;twinStorageDirty=true;}
- bool writeUserData(const uint8_t* data,size_t size){if(size>twinEEPROM.size()||(!data&&size))return false;if(size)std::copy_n(data,size,twinEEPROM.begin());twinStorageDirty=true;return true;}
- bool readUserData(uint8_t* data,size_t size)const{if(size>twinEEPROM.size()||(!data&&size))return false;if(size)std::copy_n(twinEEPROM.begin(),size,data);return true;}
+ bool writeUserData(const void* data,size_t size){
+  if(size>twinEEPROM.size()||(!data&&size))return false;
+  if(size)std::memcpy(twinEEPROM.data(),data,size);
+  twinStorageDirty=true;return true;
+ }
+ bool readUserData(void* data,size_t size)const{
+  if(size>twinEEPROM.size()||(!data&&size))return false;
+  if(size)std::memcpy(data,twinEEPROM.data(),size);
+  return true;
+ }
 };
 class CCanBus {
 public:

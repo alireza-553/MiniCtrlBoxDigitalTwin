@@ -143,6 +143,28 @@ void loop(){CCanBus::Frame frame;if(bus.receive(frame,0))bus.transmit(frame,0);}
         self.wait_for(lambda state: state["can"] == "12345678")
         self.assertEqual(self.controller.program.eeprom_memory[4], 0)
 
+    def test_ceeprom_begin_and_struct_data_survive_restart(self):
+        self.start('''
+#include <MiniCtrlBox.h>
+using namespace nspMiniCtrlBox;
+struct Settings { int onTime; int offTime; };
+CEeprom eeprom;
+COLed oled;
+void setup(){
+ const bool ready=eeprom.begin();
+ Settings data{};
+ const bool read=eeprom.readUserData(&data,sizeof(data));
+ const bool bounds=eeprom.readUserData(&data,eeprom.getFreeSpace()+1);
+ oled.printfLine(0,"%d %d %d %d %d",ready,read,bounds,data.onTime,data.offTime);
+ const Settings updated{20,500};
+ eeprom.writeUserData(&updated,sizeof(updated));
+}
+void loop(){}
+''')
+        self.assertEqual(self.controller.state()["oled"][0], "1 1 0 0 0")
+        self.controller.action({"action": "program_start", "path": self.directory.name})
+        self.assertEqual(self.controller.state()["oled"][0], "1 1 0 20 500")
+
     def test_freertos_priority_and_equal_priority_yield(self):
         self.start('''
 #include <MiniCtrlBox.h>
