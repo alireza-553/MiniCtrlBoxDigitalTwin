@@ -1,5 +1,9 @@
 # Versionshistorie
 
+## v0.3.26 – PlatformIO-Starttabs global deaktivieren
+
+- **Werkzeuge → PlatformIO-Starttabs deaktivieren** speichert die Auswahl im aktuellen VS-Code-Benutzerprofil und funktioniert auch ohne geöffneten Projektordner. Explizite Projekteinstellungen haben weiterhin Vorrang.
+
 ## v0.3.25 – Digital-Twin-Tab in VS Code wiederverwenden
 
 - Die Befehle zum Laden, Öffnen, Debuggen und Neustarten verwenden in VS Code einen gemeinsamen Digital-Twin-Tab. Ein Portwechsel aktualisiert die Adresse im selben Tab.
