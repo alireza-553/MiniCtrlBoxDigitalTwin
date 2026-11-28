@@ -1,5 +1,9 @@
 # Versionshistorie
 
+## v0.3.29 – EEPROM-Strukturdaten im Digital Twin
+
+- Der Desktop-Adapter unterstützt `CEeprom::begin()` und das Lesen und Schreiben benutzerdefinierter Strukturen. Damit lässt sich `Ueb5_Threads_Blinker_V6` unverändert im Twin starten.
+
 ## v0.3.28 – Thread-Prioritäten im Digital Twin
 
 - Der Simulator berücksichtigt die in `xTaskCreate()` gesetzte Priorität. Ein höher priorisierter bereiter Task kann einen laufenden Task an definierten Wechselpunkten wie `millis()` unterbrechen.
