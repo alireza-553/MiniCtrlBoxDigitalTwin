@@ -235,12 +235,12 @@ function createHardwareCommands(vscode, output, getRoot, ensureDriver) {
         fs.writeFileSync(iniPath, lines.join(text.includes('\r\n') ? '\r\n' : '\n'), 'utf8');
     }
 
-    async function execute(debug) {
+    async function debug() {
         if (busy) return;
         busy = true;
         let stage = '';
         try {
-            output.appendLine(`\n[${new Date().toISOString()}] ${debug ? 'Übertragen und debuggen' : 'Programm übertragen'}`);
+            output.appendLine(`\n[${new Date().toISOString()}] Übertragen und debuggen`);
             if (!vscode.workspace.isTrusted) throw new Error('Hardwarezugriff benötigt einen vertrauenswürdigen Projektordner.');
             if (sessions.size || (vscode.debug.activeDebugSession && isHardwareSession(vscode.debug.activeDebugSession))) {
                 throw new Error('Bitte zuerst die laufende Hardware-Debugsitzung beenden.');
@@ -272,14 +272,6 @@ function createHardwareCommands(vscode, output, getRoot, ensureDriver) {
             if (!/^[\w.-]+$/.test(selected.label)) throw new Error('Der Name der PlatformIO-Umgebung wird nicht unterstützt.');
             const port = await findHardwarePort(root);
             output.appendLine(`Echte MiniCtrlBox: ${port} · ${selected.label}`);
-
-            if (!debug) {
-                await checkFirmwareAvailable(root, selected.label);
-                await uploadFirmware(root, selected.label, port, 'MiniCtrlBox: Echte Hardware programmieren');
-                output.appendLine('Programm erfolgreich übertragen.');
-                vscode.window.showInformationMessage('Anwenderprogramm wurde auf die echte MiniCtrlBox übertragen.');
-                return;
-            }
 
             stage = 'Debug-Build vorbereiten';
             await ensureDriver();
@@ -401,7 +393,7 @@ function createHardwareCommands(vscode, output, getRoot, ensureDriver) {
         sessions.delete(session.id);
     }
 
-    return { upload: () => execute(false), debug: () => execute(true), sessionStarted, createDebugAdapterTracker,
+    return { debug, sessionStarted, createDebugAdapterTracker,
         sessionTerminated };
 }
 

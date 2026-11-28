@@ -2,7 +2,7 @@
   "name": "mcb-digital-twin",
   "displayName": "MiniCtrlBox Digital Twin",
   "description": "Startet, testet und öffnet Python-Digitalzwillinge für MiniCtrlBox-Projekte.",
-  "version": "0.3.26",
+  "version": "0.3.27",
   "publisher": "itt56-local",
   "icon": "media/mcb-icon.png",
   "license": "UNLICENSED",
@@ -24,7 +24,6 @@
     "onCommand:mcbDigitalTwin.upload",
     "onCommand:mcbDigitalTwin.debug",
     "onView:mcbDigitalTwin.control",
-    "onCommand:mcbDigitalTwin.hardwareUpload",
     "onCommand:mcbDigitalTwin.hardwareDebug",
     "onCommand:mcbDigitalTwin.hardwareDiagnostics",
     "onCommand:mcbDigitalTwin.hardwareDrivers",
@@ -107,12 +106,6 @@
         "title": "Unit-Tests lokal ausführen",
         "category": "MiniCtrlBox",
         "icon": "$(beaker)"
-      },
-      {
-        "command": "mcbDigitalTwin.hardwareUpload",
-        "title": "Echte Hardware programmieren",
-        "category": "MiniCtrlBox",
-        "icon": "$(circuit-board)"
       },
       {
         "command": "mcbDigitalTwin.hardwareDebug",

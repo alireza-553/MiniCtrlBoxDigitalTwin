@@ -122,12 +122,12 @@ Bei mehreren `-O`-Angaben gilt in GCC die letzte. Deshalb steht unser `-O0` am E
 
 Das sind unterschiedliche Build-Konfigurationen desselben Quellcodes. Ein **Debug-Build** erleichtert die Fehlersuche durch Debug-Informationen und passende Compileroptionen. Ein **Release-Build** richtet sich auf den normalen Betrieb aus, zum Beispiel auf Laufzeit und Speicherverbrauch. „Debug“ bedeutet nicht automatisch `-O0`, und „Release“ legt keine allgemeingültige `-O`-Stufe fest. Die tatsächlichen Flags sind entscheidend.
 
-In diesem Projekt erzeugt **Hardware debuggen** eine eigene PlatformIO-Umgebung mit `build_type = debug` und den oben erklärten Debug-Flags. **Programm übertragen** verwendet die ursprünglich ausgewählte Projektumgebung; deren Einstellungen werden dadurch nicht geändert. Ein optimierter Build kann ebenfalls Debug-Informationen enthalten. Zum Abschlusstest gehört deshalb auch die tatsächlich für den normalen Betrieb verwendete Firmware, besonders wenn Zeitverhalten oder Interrupts eine Rolle spielen.
+In diesem Projekt erzeugt **Übertragen und debuggen** eine eigene PlatformIO-Umgebung mit `build_type = debug` und den oben erklärten Debug-Flags. Der reguläre Upload über PlatformIO verwendet die ausgewählte Projektumgebung. Ein optimierter Build kann ebenfalls Debug-Informationen enthalten. Zum Abschlusstest gehört deshalb auch die tatsächlich für den normalen Betrieb verwendete Firmware, besonders wenn Zeitverhalten oder Interrupts eine Rolle spielen.
 
 <a id="firmware"></a>
 ### Firmware
 
-Firmware ist das Programm, das auf dem Mikrocontroller ausgeführt wird und seine Hardware steuert. **Programm übertragen** und **Hardware debuggen** können die bisherige Firmware auf der MiniCtrlBox ersetzen. Das Laden eines Programms in den digitalen Zwilling startet dagegen einen Prozess auf dem PC.
+Firmware ist das Programm, das auf dem Mikrocontroller ausgeführt wird und seine Hardware steuert. **Übertragen und debuggen** kann die bisherige Firmware auf der MiniCtrlBox ersetzen. Das Laden eines Programms in den digitalen Zwilling startet dagegen einen Prozess auf dem PC.
 
 <a id="elf-bin"></a>
 ### ELF, BIN und Debug-Symbole
@@ -137,7 +137,7 @@ Firmware ist das Programm, das auf dem Mikrocontroller ausgeführt wird und sein
 <a id="upload"></a>
 ### Upload und Flashen
 
-Upload bedeutet hier Übertragen. Flashen ist das Schreiben eines Programmabbilds in den Flash-Speicher des Boards. Der Button **Projekt laden und starten** lädt in den Simulator; **Programm übertragen** schreibt auf die echte Hardware. Bei **Hardware debuggen** bewirkt `loadMode: always`, dass PlatformIO die Debug-Firmware erneut lädt.
+Upload bedeutet hier Übertragen. Flashen ist das Schreiben eines Programmabbilds in den Flash-Speicher des Boards. Der Button **Projekt laden und starten** lädt in den Simulator; **Übertragen und debuggen** schreibt die Debug-Firmware über den seriellen USB-Port auf die echte Hardware und verbindet anschließend den USB-JTAG-Debugger.
 
 <a id="ram-flash"></a>
 ### RAM und Flash
@@ -159,7 +159,7 @@ Der Twin kompiliert dein C++-Programm für den PC und startet es als eigenen Pro
 <a id="debugger"></a>
 ### Debugging und Debugger
 
-Debugging ist das gezielte Untersuchen eines laufenden Programms. Ein Debugger kann anhalten, Variablen zeigen und schrittweise weiterlaufen. **Projekt debuggen** untersucht hier den PC-Prozess im Twin; **Hardware debuggen** untersucht das Programm auf der echten ESP32-C3-CPU. Der Build ist dafür nur die Vorbereitung.
+Debugging ist das gezielte Untersuchen eines laufenden Programms. Ein Debugger kann anhalten, Variablen zeigen und schrittweise weiterlaufen. **Projekt debuggen** untersucht hier den PC-Prozess im Twin; **Übertragen und debuggen** untersucht das Programm auf der echten ESP32-C3-CPU. Der Build ist dafür nur die Vorbereitung.
 
 <a id="haltepunkt"></a>
 ### Haltepunkt / Breakpoint

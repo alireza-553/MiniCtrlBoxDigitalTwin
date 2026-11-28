@@ -185,17 +185,6 @@ test('hardware tracker handles wrapper returns without launch diagnostics and ke
     tracker.onExit(0);
 });
 
-test('hardware upload explicitly targets the detected serial device and keeps configuration unchanged', async () => {
-    const h = harness();
-    await h.hardware.upload();
-    const upload = h.calls.processes.find(p => p.args.includes('upload'));
-    assert.equal(upload.args.at(-1), 'COM5');
-    assert.ok(upload.args.includes('lesson'));
-    assert.equal(h.ini(), h.original);
-    assert.equal(h.calls.debug.length, 0);
-    assert.equal(h.calls.driverChecked, undefined);
-});
-
 test('a non-selected hardware debug session blocks rebuilding until terminated', async () => {
     const h = harness();
     const session = { id: 'hardware-session', type: 'cppdbg', configuration: { projectEnvName: 'lesson' } };
@@ -302,7 +291,7 @@ test('cancelled environment selection does not modify or program anything', asyn
 
 test('double invocation does not start concurrent hardware operations', async () => {
     const h = harness();
-    await Promise.all([h.hardware.upload(), h.hardware.upload()]);
+    await Promise.all([h.hardware.debug(), h.hardware.debug()]);
     assert.equal(h.calls.processes.filter(p => p.args.includes('upload')).length, 1);
 });
 

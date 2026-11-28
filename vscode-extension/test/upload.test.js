@@ -295,7 +295,7 @@ test('menu groups program and twin actions and cancellation has no side effects'
     assert.deepEqual(menu.filter(item => item.command).map(item => item.command), [
         'mcbDigitalTwin.upload', 'mcbDigitalTwin.debug', 'mcbDigitalTwin.open',
         'mcbDigitalTwin.stop', 'mcbDigitalTwin.restart',
-        'mcbDigitalTwin.hardwareUpload', 'mcbDigitalTwin.hardwareDebug', 'mcbDigitalTwin.hardwareDiagnostics',
+        'mcbDigitalTwin.hardwareDebug', 'mcbDigitalTwin.hardwareDiagnostics',
     ]);
     assert.equal(h.calls.requests.length, 0);
     assert.equal(h.calls.spawned.length, 0);
@@ -307,8 +307,8 @@ test('hardware diagnostics exports adapter events only after a destination is ch
     const h = harness({ reportDestination: destination });
     const save = h.commands.get('mcbDigitalTwin.hardwareDiagnostics');
     const hardware = h.tree.getChildren().find(group => group.label === 'Echte Hardware');
-    assert.equal(hardware.children[1].label, 'Übertragen und debuggen');
-    assert.equal(hardware.children[2].command.command, 'mcbDigitalTwin.hardwareDiagnostics');
+    assert.deepEqual(Array.from(hardware.children, item => item.label), ['Übertragen und debuggen', 'Diagnosebericht speichern']);
+    assert.equal(hardware.children[1].command.command, 'mcbDigitalTwin.hardwareDiagnostics');
     await save();
     assert.equal(h.calls.saveDialogs.length, 0);
     const session = { configuration: { mcbHardwareDebug: true } };
