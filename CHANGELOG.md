@@ -1,5 +1,11 @@
 # Versionshistorie
 
+## v0.3.31 – Task-Zeitraster mit Zoom und Leerlaufspur
+
+- In **Thread-Prioritäten** stehen die Zeitfenster **2 s**, **500 ms** und **100 ms** zur Auswahl.
+- **Ansicht anhalten** friert den sichtbaren Ausschnitt ein, während das Programm weiterläuft. Mit **Live weiter** folgt die Zeitleiste wieder der Ausführung.
+- **Leerlauf** hat eine eigene Spur. Gelbe Kanten markieren Unterbrechungen durch höher priorisierte Tasks.
+
 ## v0.3.30 – Task-Zeitraster stabilisiert
 
 - Die Ansicht **Thread-Prioritäten** zeigt beim laufenden Programm ein festes Zwei-Sekunden-Fenster. Die Taskspuren bleiben an ihrer Position, während die Ausführungsphasen nach links wandern.
