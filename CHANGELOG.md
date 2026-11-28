@@ -1,5 +1,10 @@
 # Versionshistorie
 
+## v0.3.30 – Task-Zeitraster stabilisiert
+
+- Die Ansicht **Thread-Prioritäten** zeigt beim laufenden Programm ein festes Zwei-Sekunden-Fenster. Die Taskspuren bleiben an ihrer Position, während die Ausführungsphasen nach links wandern.
+- Schraffierte Bereiche kennzeichnen fehlende Aufzeichnung. Leere Zeitabschnitte über alle Spuren zeigen Leerlauf.
+
 ## v0.3.29 – EEPROM-Strukturdaten im Digital Twin
 
 - Der Desktop-Adapter unterstützt `CEeprom::begin()` und das Lesen und Schreiben benutzerdefinierter Strukturen. Damit lässt sich `Ueb5_Threads_Blinker_V6` unverändert im Twin starten.

@@ -6,7 +6,7 @@ Auch die zusätzliche Pause von 20 ms nach jedem `loop()`-Durchlauf entfällt be
 
 ## Thread-Prioritäten
 
-Sobald Task-Ausführungszeiten vorliegen, erscheint in der Weboberfläche **Thread-Prioritäten**. Jede Zeile gehört zu einem in deinem C++-Programm erfassten Task. Gefüllte Flächen zeigen seine Ausführungsphasen auf einer gemeinsamen Zeitachse in Millisekunden seit dem Programmstart. Eine gelbe Kante markiert die Unterbrechung durch einen höher priorisierten Task. Bei der Fortsetzung beginnt auf derselben Spur eine neue Fläche. Das Raster zeigt einen Ausschnitt aus den zuletzt erfassten Phasen.
+Sobald Task-Ausführungszeiten vorliegen, erscheint in der Weboberfläche **Thread-Prioritäten**. Das feste Zwei-Sekunden-Fenster läuft von links nach rechts bis **Jetzt**. Die Taskspuren bleiben während des Programmlaufs sichtbar, auch wenn ein Task gerade wartet. Gelbe Kanten markieren Unterbrechungen durch höher priorisierte Tasks. Bei der Fortsetzung beginnt auf derselben Spur eine neue Fläche. Leere Abschnitte über alle Spuren zeigen Leerlauf. Schraffierte Flächen kennzeichnen Bereiche außerhalb der Aufzeichnung.
 
 Der Desktop-Simulator berücksichtigt die Priorität aus `xTaskCreate(..., prioritaet, ...)`. Unter den bereiten Tasks läuft zuerst der mit dem höheren Zahlenwert. Bei gleicher Priorität kann `taskYIELD()` oder `vTaskDelay(0)` an einen wartenden Task übergeben. Mit `vTaskDelay(20)` wartet der Task mindestens 20 ms und gibt anderen bereiten Tasks währenddessen Zeit.
 
