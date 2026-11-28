@@ -64,11 +64,10 @@ Phasensteuerung, Automatik oder anklickbaren Ausgangs-LEDs.
 
 ## Echte Hardware programmieren und debuggen (ab 0.3.0)
 
-**Echte Hardware → Programm übertragen** überträgt das geöffnete PlatformIO-Projekt auf die
-MiniCtrlBox. **Echte Hardware → Übertragen und debuggen** baut und überträgt den Debug-Build
-über denselben Uploadweg. Danach verbindet sich der Debugger über natives USB-JTAG.
+**Echte Hardware → Übertragen und debuggen** baut und überträgt die Debug-Firmware
+auf die MiniCtrlBox. Danach verbindet sich der Debugger über natives USB-JTAG.
 Bei einem anfänglichen Halt setzt F5 das Programm fort.
-Beide Aktionen ersetzen die Firmware auf dem angeschlossenen Board.
+Die Aktion ersetzt die Firmware auf dem angeschlossenen Board.
 
 Bei Fehlern **Echte Hardware → Diagnosebericht speichern** wählen, bevor VS Code neu geladen wird. Die lokale TXT-Datei enthält Versionsangaben, Hardwaremeldungen und die letzten Debugaktionen. Prüfe den Bericht, bevor du ihn teilst.
 

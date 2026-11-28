@@ -1,5 +1,9 @@
 # Versionshistorie
 
+## v0.3.27 – Hardware-Menü vereinfacht
+
+- **Übertragen und debuggen** übernimmt den Firmware-Upload und startet anschließend die USB-JTAG-Debugsitzung. Der separate MiniCtrlBox-Befehl **Programm übertragen** entfällt.
+
 ## v0.3.26 – PlatformIO-Starttabs global deaktivieren
 
 - **Werkzeuge → PlatformIO-Starttabs deaktivieren** speichert die Auswahl im aktuellen VS-Code-Benutzerprofil und funktioniert auch ohne geöffneten Projektordner. Explizite Projekteinstellungen haben weiterhin Vorrang.

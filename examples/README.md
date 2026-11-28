@@ -21,7 +21,7 @@ Die Bedienung innerhalb einer Demo entspricht den unten beschriebenen Einzelproj
 3. In der Twin-Oberfläche das passende Erweiterungsmodul verbinden. Wegen der gemeinsamen I²C-Adresse kann nur eine Erweiterung gleichzeitig angeschlossen sein.
 4. Für Haltepunkte **Digital Twin → Projekt debuggen** wählen, zum Beispiel in `showPhase()` oder bei `board.setLEDPort(leds)`.
 
-Für echte Hardware: passende Erweiterung anschließen und **Echte Hardware → Programm übertragen** bzw. **Hardware debuggen** wählen. Das ersetzt die Firmware auf der MiniCtrlBox. PlatformIO lädt beim ersten Hardware-Build die in `platformio.ini` festgelegten Pakete; der Digital Twin benötigt für den C++-Desktop-Build einen lokalen C++-Compiler.
+Für echte Hardware: passende Erweiterung anschließen und **Echte Hardware → Übertragen und debuggen** wählen. Das ersetzt die Firmware auf der MiniCtrlBox. PlatformIO lädt beim ersten Hardware-Build die in `platformio.ini` festgelegten Pakete; der Digital Twin benötigt für den C++-Desktop-Build einen lokalen C++-Compiler.
 
 ## Kreuzungsmodul
 

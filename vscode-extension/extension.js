@@ -54,7 +54,6 @@ function activate(context) {
         vscode.commands.registerCommand('mcbDigitalTwin.disablePlatformIOStartupTabs', disablePlatformIOStartupTabs),
         vscode.commands.registerCommand('mcbDigitalTwin.upload', () => upload()),
         vscode.commands.registerCommand('mcbDigitalTwin.debug', () => upload(true)),
-        vscode.commands.registerCommand('mcbDigitalTwin.hardwareUpload', hardware.upload),
         vscode.commands.registerCommand('mcbDigitalTwin.hardwareDebug', hardware.debug),
         vscode.commands.registerCommand('mcbDigitalTwin.hardwareDiagnostics', diagnostics.save),
         vscode.commands.registerCommand('mcbDigitalTwin.searchVariables', variableSearch.search),
@@ -186,8 +185,6 @@ class DigitalTwinTreeProvider {
                     'Twin und zuletzt geladenes Programm neu starten. Der EEPROM-Inhalt bleibt erhalten.'),
             ]),
             this.createGroup('Echte Hardware', 'MiniCtrlBox über USB', 'circuit-board', [
-                this.createItem('Programm übertragen', 'mcbDigitalTwin.hardwareUpload', 'arrow-up',
-                    'Firmware auf die über USB angeschlossene echte MiniCtrlBox übertragen.'),
                 this.createItem('Übertragen und debuggen', 'mcbDigitalTwin.hardwareDebug', 'debug-alt',
                     'Debug-Firmware auf die echte MiniCtrlBox übertragen und USB-JTAG-Debugging starten.'),
                 this.createItem('Diagnosebericht speichern', 'mcbDigitalTwin.hardwareDiagnostics', 'file-text',
