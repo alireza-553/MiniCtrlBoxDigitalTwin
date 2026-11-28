@@ -143,6 +143,90 @@ void loop(){CCanBus::Frame frame;if(bus.receive(frame,0))bus.transmit(frame,0);}
         self.wait_for(lambda state: state["can"] == "12345678")
         self.assertEqual(self.controller.program.eeprom_memory[4], 0)
 
+    def test_freertos_priority_and_equal_priority_yield(self):
+        self.start('''
+#include <MiniCtrlBox.h>
+using namespace nspMiniCtrlBox;
+COLed oled;
+std::string order;
+void high(void*) { order += 'H'; }
+void first(void*) { order += 'A'; taskYIELD(); order += 'C'; }
+void second(void*) { order += 'B'; }
+void setup() {
+ xTaskCreate(first,"first",1024,nullptr,0,nullptr);
+ xTaskCreate(second,"second",1024,nullptr,0,nullptr);
+ xTaskCreate(high,"high",1024,nullptr,3,nullptr);
+ order += 'S';
+}
+void loop() {
+ delay(10);
+ oled.printLine(0,order.c_str());
+}
+''')
+        state = self.wait_for(lambda current: len(current["oled"][0]) == 5)
+        self.assertEqual(state["oled"][0], "HSABC")
+        self.assertEqual(
+            [(entry["name"], entry["priority"]) for entry in state["task_trace"][:5]],
+            [("high", 3), ("loopTask", 1), ("first", 0), ("second", 0), ("first", 0)],
+        )
+
+    def test_freertos_delayed_high_priority_task_allows_lower_priority_to_run(self):
+        self.start('''
+#include <MiniCtrlBox.h>
+using namespace nspMiniCtrlBox;
+COLed oled;
+std::string order;
+void high(void*) {
+ order += 'H';
+ vTaskDelay(pdMS_TO_TICKS(80));
+ order += 'R';
+}
+void low(void*) { order += 'L'; }
+void setup() {
+ xTaskCreate(low,"low",1024,nullptr,0,nullptr);
+ xTaskCreate(high,"high",1024,nullptr,3,nullptr);
+}
+void loop() {
+ delay(10);
+ oled.printLine(0,order.c_str());
+}
+''')
+        state = self.wait_for(lambda current: len(current["oled"][0]) == 3)
+        self.assertEqual(state["oled"][0], "HLR")
+
+    def test_freertos_high_priority_wakeup_interrupts_lower_task_at_checkpoint(self):
+        self.start('''
+#include <MiniCtrlBox.h>
+using namespace nspMiniCtrlBox;
+COLed oled;
+bool highFinished=false;
+void high(void*) {
+ vTaskDelay(pdMS_TO_TICKS(60));
+ const auto start=millis();
+ while(millis()-start<10){}
+ highFinished=true;
+}
+void low(void*) {
+ const auto start=millis();
+ while (!highFinished && millis()-start<500) {}
+ if(highFinished) oled.printLine(0,"resumed");
+}
+void setup() {
+ xTaskCreate(low,"low",1024,nullptr,0,nullptr);
+ xTaskCreate(high,"high",1024,nullptr,3,nullptr);
+}
+void loop() { delay(150); }
+''')
+        state = self.wait_for(lambda current: current["oled"][0] == "resumed")
+        closed = [entry for entry in state["task_trace"] if entry["end_us"] >= 0]
+        index = next(i for i in range(1, len(closed)-1)
+                     if [entry["name"] for entry in closed[i-1:i+2]] == ["low", "high", "low"])
+        before, high, after = closed[index-1:index+2]
+        self.assertEqual(before["interrupted_by"], "high")
+        self.assertLessEqual(before["end_us"], high["start_us"])
+        self.assertGreaterEqual(high["end_us"] - high["start_us"], 8_000)
+        self.assertLessEqual(high["end_us"], after["start_us"])
+
     def test_freertos_task_blinks_without_project_compatibility_code(self):
         self.start('''
 #include <MiniCtrlBox.h>

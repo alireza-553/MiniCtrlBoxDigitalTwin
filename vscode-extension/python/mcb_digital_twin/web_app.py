@@ -71,6 +71,7 @@ class SimulationController:
             "program_path": self.program.project or self.program_path,
             "program_error": self.program.error,
             "program_debug": self.program.debug if running else None,
+            "task_trace": snapshot.get("task_trace", []),
             "module_connected": self.module_connected,
             "slb_connected": self.slb_connected,
             "keypad_connected": self.keypad_connected,
@@ -364,11 +365,35 @@ body{max-width:1400px;margin:auto}.tabs{display:flex;gap:6px;border-bottom:1px s
 .main-unit .unit-rgb{left:85%}
 .main-unit .unit-number{font-size:26cqw}
 @media(max-width:780px){.connection-layout{--main-unit-size:min(340px,calc(100vw - 108px))}}
+.task-schedule{margin:0 0 18px;padding:12px 14px;border:1px solid #34495e;border-radius:10px;background:#17222c;color:#e1eaf1}
+.task-schedule summary{cursor:pointer;font-weight:650}
+.task-schedule p{margin:.65em 0;color:#aab7c4;font-size:.85rem}
+.task-grid{overflow-x:auto;padding-bottom:6px}
+.task-grid:focus-visible{outline:2px solid #8ed2ff;outline-offset:2px}
+.task-chart{min-width:500px;padding-right:1rem;font-size:.85rem}
+.task-lane,.task-axis{display:grid;grid-template-columns:minmax(7rem,23%) minmax(0,1fr)}
+.task-label{background:#202d39;border:1px solid #465b70;border-right:0;border-top:0;padding:6px 10px;overflow-wrap:anywhere}
+.task-lane:first-child .task-label,.task-lane:first-child .task-track{border-top:1px solid #465b70}
+.task-priority{display:block;color:#b4c6d9;font-size:.75rem}
+.task-track{position:relative;min-height:2rem;border:1px solid #465b70;border-top:0;background:#121e28}
+.task-track::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent calc(100% - 1px),#51677b 0) 0 0/var(--tick-width) 100%}
+.task-period{position:absolute;inset-block:0;min-width:1px;background:#91babd}
+.task-period.interrupted{box-shadow:inset -3px 0 #ffd376;z-index:1}
+.task-ticks{position:relative;height:1.65rem;margin-top:4px;color:#b4c6d9;font-variant-numeric:tabular-nums}
+.task-tick{position:absolute;transform:translateX(-50%);white-space:nowrap;font-size:.75rem}
 </style></head><body>
 <h1>MiniCtrlBox – digitaler Zwilling</h1>
 <p id="program-banner" class="program-banner" role="status">Kein Anwenderprogramm läuft · Alle Ampeln aus</p>
 <div class="buttons"><button id="twin-restart" onclick="restartTwin()" title="Twin und zuletzt geladenes Programm neu starten; EEPROM bleibt erhalten">Twin neu starten</button></div>
 <p id="twin-status" class="status" role="status" aria-live="polite"></p>
+<details id="task-schedule" class="task-schedule" hidden>
+<summary>Thread-Prioritäten</summary>
+<p>Gefüllte Flächen zeigen die Ausführung deines C++-Programms im Twin. Eine gelbe Kante markiert die Unterbrechung durch einen Task mit höherer Priorität.</p>
+<div class="task-grid" tabindex="0" role="region" aria-label="Task-Zeitraster">
+<div class="task-chart" id="task-trace"></div>
+</div>
+<p id="task-interruption" hidden></p>
+</details>
 <div class="connection-toolbar" role="group" aria-label="Erweiterung mit MiniCtrlBox verbinden">
 <span class="connection-source">MiniCtrlBox</span><span class="connection-arrow" aria-hidden="true">&#8596;</span>
 <div class="connection-options">
@@ -591,7 +616,67 @@ function renderConnection(id,name,connected){
  $(id+'-status').textContent=connected?'Verbunden':'Getrennt';
  button.title=connected?name+' von MiniCtrlBox trennen':name+' mit MiniCtrlBox verbinden';
 }
+let renderedTaskTrace='';
+function renderTaskTrace(trace){
+ const key=JSON.stringify(trace);
+ if(key===renderedTaskTrace)return;
+ renderedTaskTrace=key;
+ const completed=trace.filter(task=>task.end_us>=task.start_us);
+ $('task-schedule').hidden=!completed.length;
+ const chart=$('task-trace');
+ const summary=$('task-interruption');
+ const interruption=completed.filter(entry=>entry.interrupted_by).at(-1);
+ summary.hidden=!interruption;
+ summary.textContent=interruption?interruption.interrupted_by+' unterbricht '+interruption.name+'.':'';
+ if(!completed.length){chart.replaceChildren();return;}
+ const first=completed[0].start_us;
+ const last=completed.at(-1).end_us;
+ const rough=Math.max(1,(last-first)/16);
+ const magnitude=10**Math.floor(Math.log10(rough));
+ const step=([1,2,5,10].find(value=>value*magnitude>=rough))*magnitude;
+ const start=Math.floor(first/step)*step;
+ const count=Math.max(1,Math.ceil((last-start)/step));
+ const percentage=time=>(time-start)/(count*step)*100;
+ const timeFormat=new Intl.NumberFormat('de-DE',{maximumFractionDigits:3});
+ const ms=time=>timeFormat.format(time/1000);
+ const tasks=[...new Map(completed.map(task=>[task.id,task])).values()]
+  .sort((a,b)=>b.priority-a.priority||a.id-b.id);
+ chart.style.setProperty('--tick-width',(100/count)+'%');
+ const lanes=tasks.map(task=>{
+  const lane=document.createElement('div');lane.className='task-lane';
+  const label=document.createElement('div');label.className='task-label';label.textContent=task.name;
+  const priority=document.createElement('span');priority.className='task-priority';
+  priority.textContent='Priorität '+task.priority;label.append(priority);
+  const track=document.createElement('div');track.className='task-track';
+  for(const interval of completed.filter(entry=>entry.id===task.id)){
+   const period=document.createElement('span');period.className='task-period';
+   period.style.left=percentage(interval.start_us)+'%';
+   period.style.width=(percentage(interval.end_us)-percentage(interval.start_us))+'%';
+   period.title=task.name+' · '+ms(interval.start_us)+' bis '+ms(interval.end_us)+' ms';
+   if(interval.interrupted_by){
+    period.classList.add('interrupted');
+    period.title+=' · unterbrochen durch '+interval.interrupted_by;
+   }
+   period.setAttribute('role','img');period.setAttribute('aria-label',period.title);
+   track.append(period);
+  }
+  lane.append(label,track);
+  return lane;
+ });
+ const axis=document.createElement('div');axis.className='task-axis';
+ const axisLabel=document.createElement('span');axisLabel.textContent='Zeit (ms)';
+ const ticks=document.createElement('div');ticks.className='task-ticks';
+ const labelStep=count>8?2:1;
+ for(let index=0;index<=count;index+=labelStep){
+  const tick=document.createElement('span');tick.className='task-tick';
+  const time=start+index*step;
+  tick.style.left=percentage(time)+'%';tick.textContent=ms(time);
+  ticks.append(tick);
+ }
+ axis.append(axisLabel,ticks);chart.replaceChildren(...lanes,axis);
+}
 function render(){
+ renderTaskTrace(state.task_trace||[]);
  const coupledModule=state.module_connected?'module2':state.slb_connected?'module3':state.keypad_connected?'module4':null;syncCoupling(coupledModule);$('connection-layout').classList.toggle('coupled',!!coupledModule);$('connection-layout').setAttribute('aria-label',coupledModule?couplingPartners[coupledModule].title:'MiniCtrlBox und Erweiterungen');
  const connected=state.module_connected;renderConnection('connection','Kreuzungsmodul',connected);
  $('module-2').classList.toggle('linked',connected);$('module-2').classList.toggle('unlinked',!connected);$('module-2-status').textContent=connected?'Mit MiniCtrlBox verbunden · betriebsbereit':'Nicht verbunden · inaktiv';
