@@ -1,5 +1,10 @@
 # Versionshistorie
 
+## v0.3.28 – Thread-Prioritäten im Digital Twin
+
+- Der Simulator berücksichtigt die in `xTaskCreate()` gesetzte Priorität. Ein höher priorisierter bereiter Task kann einen laufenden Task an definierten Wechselpunkten wie `millis()` unterbrechen.
+- Das Zeitraster zeigt die Ausführungsphasen des geladenen C++-Programms. Gelbe Kanten markieren Unterbrechungen. Leerlauf erscheint als Lücke über alle Spuren.
+
 ## v0.3.27 – Hardware-Menü vereinfacht
 
 - **Übertragen und debuggen** übernimmt den Firmware-Upload und startet anschließend die USB-JTAG-Debugsitzung. Der separate MiniCtrlBox-Befehl **Programm übertragen** entfällt.
