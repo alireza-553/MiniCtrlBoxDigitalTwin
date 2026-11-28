@@ -45,9 +45,11 @@ inline int twinKeyPadLEDs=0, twinKeyPadKey=0xff, twinKeyPadInterruptKey=0xff;
 inline bool twinKeyPadBeeper=false;
 inline void (*twinKeyPadInterruptCallback)()=nullptr;
 inline void pinMode(int,int) {}
-inline void digitalWrite(int pin,int value) { if(pin>=0&&pin<32)twinPins[pin]=value!=0; }
-inline int digitalRead(int pin) { return pin>=0&&pin<32?twinPins[pin].load():0; }
+namespace twinTasks { inline void checkpoint(); }
+inline void digitalWrite(int pin,int value) { twinTasks::checkpoint(); if(pin>=0&&pin<32)twinPins[pin]=value!=0; }
+inline int digitalRead(int pin) { twinTasks::checkpoint(); return pin>=0&&pin<32?twinPins[pin].load():0; }
 inline unsigned long millis() {
+ twinTasks::checkpoint();
  static auto start=std::chrono::steady_clock::now();
  return (unsigned long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-start).count();
 }
@@ -63,6 +65,8 @@ struct Task {
 struct Dispatch {
  unsigned id, priority;
  std::string name;
+ std::int64_t startUs, endUs = -1;
+ std::string interruptedBy;
 };
 
 // The host threads retain their C++ stacks. Only the selected task runs
@@ -74,6 +78,16 @@ struct Scheduler {
  Task* running = nullptr;
  unsigned lastTaskId = 0;
  std::deque<Dispatch> trace;
+ const Clock::time_point epoch = Clock::now();
+
+ std::int64_t elapsedUs(Clock::time_point time) const {
+  return std::chrono::duration_cast<std::chrono::microseconds>(time-epoch).count();
+ }
+
+ void finishDispatch(Clock::time_point now) {
+  if (!trace.empty() && trace.back().endUs < 0) trace.back().endUs = elapsedUs(now);
+  running = nullptr;
+ }
 
  void awaitTurn(Task& task, std::unique_lock<std::mutex>& lock) {
   for (;;) {
@@ -88,9 +102,9 @@ struct Scheduler {
     if (next == &task) {
      waiting.erase(std::find(waiting.begin(), waiting.end(), next));
      running = next;
-     if (lastTaskId && (trace.empty() || trace.back().id != next->id)) {
-      trace.push_back({next->id, next->priority, next->name});
-      if (trace.size() > 16) trace.pop_front();
+     if (lastTaskId) {
+      trace.push_back({next->id, next->priority, next->name, elapsedUs(now), -1, {}});
+      if (trace.size() > 32) trace.pop_front();
      }
      return;
     }
@@ -110,22 +124,43 @@ struct Scheduler {
 
  void release() {
   std::lock_guard<std::mutex> lock(mutex);
-  running = nullptr;
+  finishDispatch(Clock::now());
   changed.notify_all();
+ }
+
+ void reschedule(Task& task, Clock::time_point now, Clock::duration duration,
+                 std::unique_lock<std::mutex>& lock) {
+  task.readyAt = now + duration;
+  waiting.push_back(&task);
+  finishDispatch(now);
+  changed.notify_all();
+  awaitTurn(task, lock);
  }
 
  void pause(Task& task, Clock::duration duration) {
   std::unique_lock<std::mutex> lock(mutex);
-  task.readyAt = Clock::now() + duration;
-  waiting.push_back(&task);
-  running = nullptr;
-  changed.notify_all();
-  awaitTurn(task, lock);
+  reschedule(task, Clock::now(), duration, lock);
+ }
+
+ void checkpoint(Task& task) {
+  std::unique_lock<std::mutex> lock(mutex);
+  const auto now = Clock::now();
+  const Task* higherReady = nullptr;
+  for (const auto* candidate : waiting) {
+   if (candidate->readyAt <= now && candidate->priority > task.priority
+       && (!higherReady || candidate->priority > higherReady->priority)) higherReady = candidate;
+  }
+  if (!higherReady) return;
+  if (!trace.empty() && trace.back().endUs < 0) trace.back().interruptedBy = higherReady->name;
+  reschedule(task, now, Clock::duration::zero(), lock);
  }
 };
 
 inline Scheduler scheduler;
 inline thread_local Task* current = nullptr;
+inline void checkpoint() {
+ if (current) scheduler.checkpoint(*current);
+}
 inline void pause(Clock::duration duration) {
  if (current) scheduler.pause(*current, duration);
  else std::this_thread::sleep_for(duration);
@@ -189,7 +224,7 @@ inline BaseType_t xTaskCreate(TaskFunction_t function,const char* name,uint32_t,
  } catch(...) {
   return pdFAIL;
  }
- if(twinTasks::current && priority>twinTasks::current->priority) taskYIELD();
+ if(twinTasks::current && priority>twinTasks::current->priority) twinTasks::checkpoint();
  return pdPASS;
 }
 '''
@@ -317,7 +352,12 @@ void snapshot(bool waiting=false){
   if(!first)std::cout<<',';
   first=false;
   std::cout<<"{\"id\":"<<dispatch.id<<",\"priority\":"<<dispatch.priority<<",\"name\":";
-  quoted(dispatch.name);std::cout<<'}';
+  quoted(dispatch.name);
+  std::cout<<",\"start_us\":"<<dispatch.startUs<<",\"end_us\":"<<dispatch.endUs;
+  if(!dispatch.interruptedBy.empty()){
+   std::cout<<",\"interrupted_by\":";quoted(dispatch.interruptedBy);
+  }
+  std::cout<<'}';
  }
  std::cout<<"],\"can_tx\":[";first=true;
  while(!twinCANOutgoing.empty()){auto frame=twinCANOutgoing.front();twinCANOutgoing.pop_front();if(!first)std::cout<<',';first=false;
@@ -476,7 +516,9 @@ class NativeProgram:
     def _peripheral_output(self, snapshot):
         for entry in snapshot.get("task_trace", []):
             # The C++ protocol escapes UTF-8 names byte by byte.
-            entry["name"] = entry["name"].encode("latin-1").decode("utf-8", errors="replace")
+            for key in ("name", "interrupted_by"):
+                if key in entry:
+                    entry[key] = entry[key].encode("latin-1").decode("utf-8", errors="replace")
         storage = snapshot.pop("storage", None)
         if storage is not None:
             with self.peripheral_lock:
