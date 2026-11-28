@@ -62,7 +62,7 @@ function harness(options = {}) {
         },
         StatusBarAlignment: { Left: 1 }, ProgressLocation: { Notification: 15 },
         ViewColumn: { Active: -1 },
-        ConfigurationTarget: { Workspace: 2 },
+        ConfigurationTarget: { Global: 1, Workspace: 2 },
         TabInputText, TabInputWebview,
         QuickPickItemKind: { Separator: -1 },
         MarkdownString: class {
@@ -224,7 +224,7 @@ test('update check is discoverable under Werkzeuge and registered', () => {
     assert.equal(typeof h.commands.get('mcbDigitalTwin.checkForUpdates'), 'function');
 });
 
-test('the PlatformIO startup command updates only workspace settings and closes matching clean tabs', async () => {
+test('the PlatformIO startup command updates user settings and closes matching clean tabs', async () => {
     const name = 'mcbDigitalTwin.disablePlatformIOStartupTabs';
     const tab = (file, root = 'workspace-selected', extra = {}) => ({
         input: new TabInputText({ path: `/${root}/${file}`, fsPath: path.resolve(root, file) }),
@@ -244,17 +244,19 @@ test('the PlatformIO startup command updates only workspace settings and closes 
     assert.ok(manifest.contributes.commands.some(command => command.command === name));
     await h.commands.get(name)();
     assert.deepEqual(h.calls.settings, [
-        { section: 'platformio-ide', key: 'disablePIOHomeStartup', value: true, target: 2 },
-        { section: 'platformio-ide', key: 'autoOpenPlatformIOIniFile', value: false, target: 2 },
+        { section: 'platformio-ide', key: 'disablePIOHomeStartup', value: true, target: 1 },
+        { section: 'platformio-ide', key: 'autoOpenPlatformIOIniFile', value: false, target: 1 },
     ]);
     assert.deepEqual(Array.from(h.calls.closedTabs[0].tabs), [home, ini]);
     assert.equal(h.calls.closedTabs[0].preserveFocus, true);
     assert.equal(h.calls.errors.length, 0);
+    assert.match(h.calls.info[0], /global.*Benutzerprofil/);
 
     const noWorkspace = harness({ noWorkspace: true });
     await noWorkspace.commands.get(name)();
-    assert.equal(noWorkspace.calls.settings.length, 0);
-    assert.match(noWorkspace.calls.info[0], /Projektordner/);
+    assert.deepEqual(noWorkspace.calls.settings, h.calls.settings);
+    assert.match(noWorkspace.calls.info[0], /global.*Benutzerprofil/);
+    assert.equal(noWorkspace.calls.errors.length, 0);
 });
 
 test('status bar contains one compact menu instead of separate controls', () => {

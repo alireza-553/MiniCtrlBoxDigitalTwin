@@ -121,13 +121,9 @@ async function showControls() {
 }
 
 async function disablePlatformIOStartupTabs() {
-    if (!vscode.workspace.workspaceFolders?.length) {
-        vscode.window.showInformationMessage('Öffne zuerst den Projektordner in VS Code.');
-        return;
-    }
     try {
         const config = vscode.workspace.getConfiguration('platformio-ide');
-        const target = vscode.ConfigurationTarget.Workspace;
+        const target = vscode.ConfigurationTarget.Global;
         await config.update('disablePIOHomeStartup', true, target);
         await config.update('autoOpenPlatformIOIniFile', false, target);
 
@@ -142,7 +138,7 @@ async function disablePlatformIOStartupTabs() {
                 && Boolean(vscode.workspace.getWorkspaceFolder(input.uri));
         });
         const closed = !tabs.length || await tabGroups.close(tabs, true);
-        const message = 'PlatformIO-Starttabs sind für diesen Arbeitsbereich deaktiviert.';
+        const message = 'PlatformIO-Starttabs sind global für dieses VS-Code-Benutzerprofil deaktiviert. Explizite Projekteinstellungen haben weiterhin Vorrang.';
         vscode.window.showInformationMessage(closed ? message : message + ' Verbliebene Tabs kannst du direkt schließen.');
     } catch (error) {
         vscode.window.showErrorMessage('PlatformIO-Starttabs konnten nicht vollständig deaktiviert werden. ' + error.message);
@@ -201,7 +197,7 @@ class DigitalTwinTreeProvider {
                 this.createItem('Nach Updates suchen', 'mcbDigitalTwin.checkForUpdates', 'cloud-download',
                     'Neueste veröffentlichte Erweiterung prüfen und nach Bestätigung installieren.'),
                 this.createItem('PlatformIO-Starttabs deaktivieren', 'mcbDigitalTwin.disablePlatformIOStartupTabs', 'settings-gear',
-                    'Das automatische Öffnen von PIO Home und platformio.ini in diesem Arbeitsbereich abschalten.'),
+                    'Das automatische Öffnen von PIO Home und platformio.ini global im VS-Code-Benutzerprofil abschalten.'),
                 this.createItem('Variable suchen und überwachen', 'mcbDigitalTwin.searchVariables', 'search',
                     'Am Haltepunkt Variablen suchen und direkt zu Watch hinzufügen.'),
                 this.createItem('Unit-Tests ausführen', 'mcbDigitalTwin.unitTests', 'beaker',

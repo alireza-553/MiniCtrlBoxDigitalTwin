@@ -34,7 +34,7 @@ Die [Bedienungsanleitung](https://github.com/alireza-553/MiniCtrlBoxDigitalTwin/
 
 Innerhalb von VS Code verwenden **Projekt laden und starten** und **Oberfläche öffnen** denselben Tab **MiniCtrlBox Digital Twin**. Wenn du ihn schließt, öffnet ihn der nächste Klick erneut.
 
-Unter **Werkzeuge → PlatformIO-Starttabs deaktivieren** kannst du für den geöffneten Arbeitsbereich abschalten, dass **PIO Home** und `platformio.ini` automatisch geöffnet werden.
+Unter **Werkzeuge → PlatformIO-Starttabs deaktivieren** kannst du global für das aktuelle VS-Code-Benutzerprofil abschalten, dass **PIO Home** und `platformio.ini` automatisch geöffnet werden. Das gilt auch für andere und künftig geöffnete Projekte dieses Profils und funktioniert ohne geöffneten Projektordner. Explizite Arbeitsbereichs- oder Ordnereinstellungen haben weiterhin Vorrang. Zurücksetzen kannst du die beiden Optionen in den VS-Code-Einstellungen unter **Benutzer → PlatformIO IDE**.
 
 Der Befehl speichert geänderte Dateien dieses Projekts, startet den Twin
 bei Bedarf und baut/startet den originalen C++-Code aus dem geöffneten
