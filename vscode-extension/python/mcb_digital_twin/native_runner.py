@@ -76,8 +76,10 @@ struct Scheduler {
  std::condition_variable changed;
  std::vector<Task*> waiting;
  Task* running = nullptr;
+ Task* yielding = nullptr;
  unsigned lastTaskId = 0;
  std::deque<Dispatch> trace;
+ std::int64_t traceStartUs = 0;
  const Clock::time_point epoch = Clock::now();
 
  std::int64_t elapsedUs(Clock::time_point time) const {
@@ -103,9 +105,22 @@ struct Scheduler {
      waiting.erase(std::find(waiting.begin(), waiting.end(), next));
      running = next;
      if (lastTaskId) {
-      trace.push_back({next->id, next->priority, next->name, elapsedUs(now), -1, {}});
-      if (trace.size() > 32) trace.pop_front();
+      const auto time = elapsedUs(now);
+      if (trace.empty()) traceStartUs = time;
+      // A zero-delay yield that immediately selects the same task has no
+      // visible switch. Preserve real waits and interruptions in the trace.
+      if (yielding == next && !trace.empty() && trace.back().id == next->id
+          && trace.back().interruptedBy.empty() && time-trace.back().endUs <= 50) {
+       trace.back().endUs = -1;
+      } else {
+       trace.push_back({next->id, next->priority, next->name, time, -1, {}});
+       if (trace.size() > 256) {
+        traceStartUs = trace.front().endUs;
+        trace.pop_front();
+       }
+      }
      }
+     yielding = nullptr;
      return;
     }
    }
@@ -124,6 +139,7 @@ struct Scheduler {
 
  void release() {
   std::lock_guard<std::mutex> lock(mutex);
+  yielding = nullptr;
   finishDispatch(Clock::now());
   changed.notify_all();
  }
@@ -132,6 +148,7 @@ struct Scheduler {
                  std::unique_lock<std::mutex>& lock) {
   task.readyAt = now + duration;
   waiting.push_back(&task);
+  yielding = duration == Clock::duration::zero() ? &task : nullptr;
   finishDispatch(now);
   changed.notify_all();
   awaitTurn(task, lock);
@@ -347,8 +364,13 @@ void snapshot(bool waiting=false){
   for(size_t i=0;i<twinEEPROM.size();i++){if(i)std::cout<<',';std::cout<<unsigned(twinEEPROM[i]);}
   std::cout<<"]}";twinStorageDirty=false;
  }
+ const auto& scheduler=twinTasks::scheduler;
+ if(!scheduler.trace.empty()){
+  std::cout<<",\"task_clock_us\":"<<scheduler.elapsedUs(twinTasks::Clock::now())
+           <<",\"task_trace_start_us\":"<<scheduler.traceStartUs;
+ }
  std::cout<<",\"task_trace\":[";bool first=true;
- for(const auto& dispatch:twinTasks::scheduler.trace){
+ for(const auto& dispatch:scheduler.trace){
   if(!first)std::cout<<',';
   first=false;
   std::cout<<"{\"id\":"<<dispatch.id<<",\"priority\":"<<dispatch.priority<<",\"name\":";
