@@ -451,7 +451,7 @@ body{max-width:1400px;margin:auto}.tabs{display:flex;gap:6px;border-bottom:1px s
 </nav>
 <div id="panel-coupled-view" role="tabpanel" aria-labelledby="tab-coupled-view">
 <div class="assembly-stage"><div id="assembly-rig" class="assembly-rig" role="group" aria-label="MiniCtrlBox mit Kreuzungsmodul verbunden"></div>
-<svg id="module-cable" class="module-cable" aria-hidden="true" focusable="false" hidden><path class="cable-edge"/><path class="cable-body"/><path class="cable-stripe"/><rect class="cable-plug" width="14" height="22"/><rect class="cable-plug" width="14" height="22"/></svg></div>
+<svg id="module-cable" class="module-cable" aria-hidden="true" focusable="false" hidden><path class="cable-edge"/><path class="cable-body"/><path class="cable-stripe"/><rect class="cable-plug"/><rect class="cable-plug"/></svg></div>
 </div>
 <div id="panel-coupled-settings" class="assembly-settings" role="tabpanel" aria-labelledby="tab-coupled-settings" hidden>
 <section id="assembly-settings-1"><h3>MiniCtrlBox</h3></section><section id="assembly-settings-2"><h3 id="assembly-partner-title">Erweiterung</h3></section>
@@ -594,7 +594,12 @@ function drawModuleCable(){
   const bend=Math.max(16,Math.abs(tx-sx)*.5);d=`M ${sx} ${sy} C ${sx+bend} ${sy} ${tx-bend} ${ty} ${tx} ${ty}`;
  }
  svg.setAttribute('viewBox',`0 0 ${bounds.width} ${bounds.height}`);for(const path of svg.querySelectorAll('path'))path.setAttribute('d',d);
- const plugs=svg.querySelectorAll('rect');plugs[0].setAttribute('x',sx-7);plugs[0].setAttribute('y',sy-11);plugs[1].setAttribute('x',tx-7);plugs[1].setAttribute('y',ty-11);svg.removeAttribute('hidden');
+ const plugs=svg.querySelectorAll('rect');
+ for(const [i,port] of [a,b].entries()){
+  plugs[i].setAttribute('x',port.left-bounds.left-2);plugs[i].setAttribute('y',port.top-bounds.top-2);
+  plugs[i].setAttribute('width',port.width+4);plugs[i].setAttribute('height',port.height+4);
+ }
+ svg.removeAttribute('hidden');
 }
 new ResizeObserver(scheduleCable).observe($('assembly-rig').parentElement);
 window.addEventListener('resize',scheduleCable);
