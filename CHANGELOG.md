@@ -1,5 +1,10 @@
 # Versionshistorie
 
+## v0.3.32 – Modulansicht passt sich der Fensterbreite an
+
+- Verbundene Module stehen in breiten Tabs nebeneinander und in schmalen Tabs untereinander. Der Umschalter **Platine / Ampeln** bleibt sichtbar.
+- Bei gleicher Fensterbreite behält die MiniCtrlBox beim Verbinden und Trennen ihre Größe.
+
 ## v0.3.31 – Task-Zeitraster mit Zoom und Leerlaufspur
 
 - In **Thread-Prioritäten** stehen die Zeitfenster **2 s**, **500 ms** und **100 ms** zur Auswahl.
