@@ -1,5 +1,10 @@
 # Versionshistorie
 
+## v0.3.33 – Sichtbares Verbindungskabel
+
+- Die Erweiterungsanschlüsse sind durch ein sichtbares Verlängerungskabel verbunden, auch bei untereinander angeordneten Modulen. Der Verlauf folgt der Fenstergröße.
+- Gilt für Kreuzungsmodul, SwitchLEDBoard und Tastaturmodul; beim Trennen verschwindet das Kabel.
+
 ## v0.3.32 – Modulansicht passt sich der Fensterbreite an
 
 - Verbundene Module stehen in breiten Tabs nebeneinander und in schmalen Tabs untereinander. Der Umschalter **Platine / Ampeln** bleibt sichtbar.

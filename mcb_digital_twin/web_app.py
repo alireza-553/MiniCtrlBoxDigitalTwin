@@ -359,7 +359,7 @@ body{max-width:1400px;margin:auto}.tabs{display:flex;gap:6px;border-bottom:1px s
 /* Fit the widest pair while keeping the same MiniCtrlBox size for every connection. */
 .connection-layout{container:module-layout / inline-size}
 .connection-layout>*{
- --main-unit-size:min(340px,calc((100cqw - 140px)/2),calc((100cqw - 66px)/2.645455));
+ --main-unit-size:min(340px,calc((100cqw - 140px)/2),calc((100cqw - 66px)/2.775455));
 }
 .unit-stage .main-unit{width:var(--main-unit-size);max-width:none}
 .assembly-rig,.assembly-rig.slb-coupling,.assembly-rig.keypad-coupling{--partner-ratio:1.5454545;--connector-gap:.1;grid-template-columns:var(--main-unit-size) minmax(0,calc(var(--main-unit-size) * var(--partner-ratio)));gap:calc(var(--main-unit-size) * var(--connector-gap));width:fit-content;max-width:100%}
@@ -378,6 +378,18 @@ body{max-width:1400px;margin:auto}.tabs{display:flex;gap:6px;border-bottom:1px s
  .assembly-rig>.keypad-visual{max-width:390px}
  .assembly-stage{padding-inline:14px}
 }
+
+/* Decorative extension cable follows the actual sockets, including stacked modules. */
+.assembly-stage{position:relative}
+.assembly-rig,.assembly-rig.slb-coupling,.assembly-rig.keypad-coupling{--connector-gap:.23}
+.module-cable{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:3}
+.module-cable[hidden]{display:none}
+.module-cable path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.module-cable .cable-edge{stroke:#0b1118;stroke-width:14}
+.module-cable .cable-body{stroke:#8198aa;stroke-width:10}
+.module-cable .cable-stripe{stroke:#c6d3da;stroke-width:2;stroke-dasharray:3 5}
+.module-cable .cable-plug{fill:#293f4c;stroke:#a6bfcb;stroke-width:2;rx:3}
+
 .task-schedule{margin:0 0 18px;padding:12px 14px;border:1px solid #34495e;border-radius:10px;background:#17222c;color:#e1eaf1}
 .task-schedule summary{cursor:pointer;font-weight:650}
 .task-schedule p{margin:.65em 0;color:#aab7c4;font-size:.85rem}
@@ -438,7 +450,8 @@ body{max-width:1400px;margin:auto}.tabs{display:flex;gap:6px;border-bottom:1px s
 <button id="tab-coupled-settings" role="tab" aria-selected="false" aria-controls="panel-coupled-settings" tabindex="-1">Einstellungen</button>
 </nav>
 <div id="panel-coupled-view" role="tabpanel" aria-labelledby="tab-coupled-view">
-<div class="assembly-stage"><div id="assembly-rig" class="assembly-rig" role="group" aria-label="MiniCtrlBox mit Kreuzungsmodul verbunden"></div></div>
+<div class="assembly-stage"><div id="assembly-rig" class="assembly-rig" role="group" aria-label="MiniCtrlBox mit Kreuzungsmodul verbunden"></div>
+<svg id="module-cable" class="module-cable" aria-hidden="true" focusable="false" hidden><path class="cable-edge"/><path class="cable-body"/><path class="cable-stripe"/><rect class="cable-plug" width="14" height="22"/><rect class="cable-plug" width="14" height="22"/></svg></div>
 </div>
 <div id="panel-coupled-settings" class="assembly-settings" role="tabpanel" aria-labelledby="tab-coupled-settings" hidden>
 <section id="assembly-settings-1"><h3>MiniCtrlBox</h3></section><section id="assembly-settings-2"><h3 id="assembly-partner-title">Erweiterung</h3></section>
@@ -559,8 +572,33 @@ function syncCoupling(kind){
  if(couplingLayout){const previous=couplingPartners[couplingLayout];mainHardwareHome.appendChild(mainHardware);restorePanel(mainSettings,mainSettingsHome,'tab-1-settings');previous.viewHome.appendChild(previous.view);restorePanel(previous.settings,previous.settingsHome,previous.settingsTab)}
  couplingLayout=kind;
  if(kind){const partner=couplingPartners[kind];$('assembly-rig').append(mainHardware,partner.view);$('assembly-settings-1').appendChild(mainSettings);$('assembly-settings-2').appendChild(partner.settings);mainSettings.hidden=false;partner.settings.hidden=false;$('coupled-title').textContent=partner.title;$('assembly-partner-title').textContent=partner.partnerTitle;$('assembly-rig').classList.toggle('slb-coupling',kind==='module3');$('assembly-rig').classList.toggle('keypad-coupling',kind==='module4');$('assembly-rig').setAttribute('aria-label',partner.title);selectTab($('tab-coupled-view'))}
- $('coupled-card').hidden=!kind;$('separate-modules').hidden=!!kind;
+ $('coupled-card').hidden=!kind;$('separate-modules').hidden=!!kind;scheduleCable();
 }
+
+let cableFrame=0;
+function scheduleCable(){if(!cableFrame)cableFrame=requestAnimationFrame(()=>{cableFrame=0;drawModuleCable()})}
+function drawModuleCable(){
+ const svg=$('module-cable'),rig=$('assembly-rig'),stage=rig.parentElement;
+ const socket=mainHardware.querySelector('.expansion-socket'),input=couplingLayout&&couplingPartners[couplingLayout].view.querySelector('.module-input');
+ if(!input||!socket||!stage.getClientRects().length){svg.setAttribute('hidden','');return}
+ const bounds=stage.getBoundingClientRect(),a=socket.getBoundingClientRect(),b=input.getBoundingClientRect();
+ if(!a.width||!b.width){svg.setAttribute('hidden','');return}
+ const sx=(a.left+a.right)/2-bounds.left,sy=(a.top+a.bottom)/2-bounds.top,tx=(b.left+b.right)/2-bounds.left,ty=(b.top+b.bottom)/2-bounds.top;
+ const stacked=getComputedStyle(rig).gridTemplateColumns.trim().split(/\s+/).length===1;
+ let d;
+ if(stacked){
+  const main=mainHardware.getBoundingClientRect(),partner=couplingPartners[couplingLayout].view.getBoundingClientRect();
+  const mid=(main.bottom+partner.top)/2-bounds.top,right=bounds.width-8,left=8,r=Math.max(1,Math.min(12,(right-sx)/2,(tx-left)/2,(mid-sy)/2,(ty-mid)/2));
+  d=`M ${sx} ${sy} H ${right-r} Q ${right} ${sy} ${right} ${sy+r} V ${mid-r} Q ${right} ${mid} ${right-r} ${mid} H ${left+r} Q ${left} ${mid} ${left} ${mid+r} V ${ty-r} Q ${left} ${ty} ${left+r} ${ty} H ${tx}`;
+ }else{
+  const bend=Math.max(16,Math.abs(tx-sx)*.5);d=`M ${sx} ${sy} C ${sx+bend} ${sy} ${tx-bend} ${ty} ${tx} ${ty}`;
+ }
+ svg.setAttribute('viewBox',`0 0 ${bounds.width} ${bounds.height}`);for(const path of svg.querySelectorAll('path'))path.setAttribute('d',d);
+ const plugs=svg.querySelectorAll('rect');plugs[0].setAttribute('x',sx-7);plugs[0].setAttribute('y',sy-11);plugs[1].setAttribute('x',tx-7);plugs[1].setAttribute('y',ty-11);svg.removeAttribute('hidden');
+}
+new ResizeObserver(scheduleCable).observe($('assembly-rig').parentElement);
+window.addEventListener('resize',scheduleCable);
+
 const extraLamps=[
  {color:'red',x:30,y:23,kind:'small'}, {color:'green',x:35.5,y:23,kind:'small'},
  {color:'red',x:37,y:52,kind:'small'}, {color:'green',x:37,y:61,kind:'small'},
@@ -633,6 +671,7 @@ function selectTab(tab){
  const card=tab.closest('.unit-card,.coupled-card'),viewTabs=[...tab.closest('[role=tablist]').querySelectorAll('[role=tab]')];
  if(card.id!=='module-2'){releaseMainKeys()}if(card.id!=='module-1'){for(const i of [...heldKeys])setKey(i,false)}
  for(const item of viewTabs){const selected=item===tab;item.setAttribute('aria-selected',String(selected));item.tabIndex=selected?0:-1;$(item.getAttribute('aria-controls')).hidden=!selected}
+ scheduleCable();
 }
 for(const tablist of document.querySelectorAll('[role=tablist]')){const viewTabs=[...tablist.querySelectorAll('[role=tab]')];for(const tab of viewTabs){
  tab.addEventListener('click',()=>selectTab(tab));
