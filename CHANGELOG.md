@@ -1,5 +1,11 @@
 # Versionshistorie
 
+## v0.4.0 – Neue Simulatoroberfläche
+
+- Die Kopfzeile zeigt Projekt und Programmstatus. Der vollständige Pfad erscheint beim Zeigen auf den Projektnamen.
+- Die Modulwahl zeigt den Verbindungszustand mit Symbolen und Text. Geräte, OLED, LEDs, Taster und Einstellungen haben ein neues Erscheinungsbild.
+- Die Ansicht lässt sich zwischen hellem und dunklem Design umschalten. Unterstützte Fenster bieten eine Vollbildtaste.
+
 ## v0.3.32 – Modulansicht passt sich der Fensterbreite an
 
 - Verbundene Module stehen in breiten Tabs nebeneinander und in schmalen Tabs untereinander. Der Umschalter **Platine / Ampeln** bleibt sichtbar.

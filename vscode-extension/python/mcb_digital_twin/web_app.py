@@ -403,10 +403,162 @@ body{max-width:1400px;margin:auto}.tabs{display:flex;gap:6px;border-bottom:1px s
 .task-unrecorded{position:absolute;inset-block:0;left:0;background:repeating-linear-gradient(135deg,#263646 0 4px,#1c2b39 4px 8px)}
 .task-ticks{position:relative;height:1.65rem;margin-top:4px;color:#b4c6d9;font-variant-numeric:tabular-nums}
 .task-tick{position:absolute;transform:translateX(-50%);white-space:nowrap;font-size:.75rem}
+/* Dashboard */
+:root {
+ color-scheme:dark;
+ --page:#0b1019; --surface:#131c29; --field:#0e1622; --line:#2a384b;
+ --ink:#f0f5fc; --muted:#a1b1c7; --accent:#80baff; --tint:#1b3553;
+ --active:#5be3be; --active-bg:#10352f; --dots:#263447;
+ background:var(--page); color:var(--ink); font:15px/1.45 "Segoe UI",system-ui,sans-serif;
+}
+:root[data-theme=light] {
+ color-scheme:light;
+ --page:#eef3f8; --surface:#fff; --field:#f5f8fc; --line:#cfdae8;
+ --ink:#162339; --muted:#50647c; --accent:#1258aa; --tint:#deedff;
+ --active:#09674f; --active-bg:#d9f6ec; --dots:#d6e0eb;
+}
+body {max-width:1280px;padding:0 clamp(12px,3vw,40px) 28px}
+.dashboard,.identity,.actions,.run-info,.actions button,.connection-option,.connection-toolbar {
+ display:flex;align-items:center;gap:10px
+}
+.dashboard {padding:14px 0;justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.identity {min-width:0}
+.identity h1 {font-size:clamp(17px,2vw,22px);letter-spacing:-.6px;margin:0;font-weight:650}
+.identity h1 span {color:var(--muted);font-weight:400}
+.identity svg {width:30px;height:30px;padding:6px;border-radius:12px;background:var(--tint);color:var(--accent)}
+.actions {gap:7px;flex-wrap:wrap}
+.actions button,.connection-option,.task-controls button,.task-controls select,.visual-switch {
+ color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:9px;font-size:13px;font-weight:550
+}
+.actions button {height:38px;justify-content:center;padding:0 10px}
+.actions svg,.connection-option svg {width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.actions button:hover,.connection-option:hover,.task-controls button:hover {background:var(--tint);border-color:var(--accent)}
+button:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+.run-info {padding:12px 0;flex-wrap:wrap;font-size:14px}
+#program-banner {display:flex;align-items:center;gap:7px;color:var(--muted);margin:0;font-size:13px}
+#program-banner::before {content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+#program-banner.running {color:var(--active)}
+#program-banner.running::before {box-shadow:0 0 9px var(--active)}
+#project-name {overflow-wrap:anywhere;font-weight:600}
+#twin-status:empty {display:none}
+.connection-toolbar {border:0;background:none;padding:0;margin:0 0 20px;gap:14px}
+.connection-source {color:var(--muted);font-size:13px}
+.connection-options {gap:8px}
+.connection-option {padding:9px 13px;gap:9px}
+.connection-state {color:var(--muted);font-size:12px}
+.connection-option[aria-pressed=true] {background:var(--active-bg);border-color:var(--active);color:var(--active)}
+.connection-option[aria-pressed=true] .connection-state {color:inherit}
+.connection-option[aria-pressed=true] .connection-state:before {background:currentColor}
+.card,.task-schedule,#oled-zoom {
+ background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:0 6px 24px #0001
+}
+.card {padding:clamp(14px,1.8vw,22px)}
+.unit-card h2,.coupled-card>h2 {font-size:18px;font-weight:620;letter-spacing:-.25px;margin-bottom:14px}
+.module-badge {background:var(--tint);color:var(--accent);font:600 14px monospace}
+.tabs,.unit-card>.tabs {gap:16px;border-color:var(--line);margin:0 0 16px}
+.tabs button,.unit-card>.tabs button {padding:7px 4px 11px;font-size:14px;color:var(--muted);border-width:2px}
+.tabs button:hover,.tabs button[aria-selected=true],.unit-card>.tabs button[aria-selected=true] {background:none;color:var(--accent);border-bottom-color:currentColor}
+.assembly-stage,.unit-stage {
+ background:radial-gradient(var(--dots) 1px,transparent 1.15px) center/18px 18px,var(--field);
+ border-radius:12px;box-shadow:inset 0 0 0 1px var(--line)
+}
+.assembly-stage {padding-block:58px 44px}
+.visual-switch {top:-44px;box-shadow:0 2px 6px #0002}
+.visual-switch button,.assembly-rig .visual-switch button {color:var(--muted);padding:5px 11px;font-size:12px;font-weight:550}
+.visual-switch button[aria-pressed=true] {color:var(--accent);background:var(--tint)}
+.assembly-rig .visual-switch {top:-43px}
+.unit-stage .visual-switch {top:-36px}
+@container module-layout (max-width:710px) {
+ .assembly-rig,.assembly-rig.slb-coupling,.assembly-rig.keypad-coupling {gap:72px}
+ .assembly-stage {padding-block:36px 32px}
+}
+.module-link-status,.module-help,small,.task-schedule p,.slb-labels {color:var(--muted)}
+.status,.module-settings summary,.assembly-settings>section>h3 {color:var(--accent)}
+.module-settings details {border-color:var(--line)}
+.module-settings input:not([type=checkbox]),.port {color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:8px;box-sizing:border-box;max-width:100%}
+.module-settings label,.module-settings .buttons>* {min-width:0;max-width:100%}
+.module-settings,.assembly-settings {overflow-wrap:anywhere}
+.module-settings button,#oled-zoom button {background:#2563c2;color:white;font-size:14px}
+.module-settings button:hover,#oled-zoom button:hover {background:#164f9f}
+.task-schedule {padding:14px 18px}
+.task-controls button[aria-pressed=true] {color:var(--accent);border-color:currentColor}
+.task-grid {background:#111c29;border-radius:9px;padding:12px;color:#e8edf2}
+@media(min-width:781px) {
+ .coupled-card {display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:20px}
+ .coupled-card>.tabs {margin:0;border-bottom:0}
+ .coupled-card>h2 {margin:0}
+ .coupled-card>[role=tabpanel] {grid-column:1/-1;min-width:0;margin-top:12px}
+}
+.module-help strong {color:var(--ink)}
+.module-settings .status {overflow-wrap:anywhere}
+#oled-zoom-text {overflow:auto}
+.unit-stage .module-visual {margin-top:42px}
+#module-1 .unit-stage,#module-2 .unit-stage {justify-content:center}
+#module-2 .unit-stage,#module-3 .unit-stage {padding-inline:18px}
+/* Device finishes and panel lettering */
+.main-unit {
+ background:linear-gradient(115deg,#7793ae55,transparent 50%),repeating-linear-gradient(0deg,#ffffff06 0 1px,transparent 1px 3px),linear-gradient(135deg,#405f7f,#233d5b);
+ border-radius:5%;box-shadow:inset 0 2px 2px #ffffff57,inset 0 0 0 1px #8ca7c4,0 8px #1a2e45,0 18px 22px #0005
+}
+.main-unit .unit-number {top:11%;font:650 6.6cqw/1.1 "Segoe UI",sans-serif;letter-spacing:-.15cqw;color:#edf6ff;text-shadow:0 1px 2px #0007}
+.main-unit .unit-oled {
+ background:repeating-linear-gradient(0deg,#030d17 0 2px,#081523 2px 3px);
+ color:#b0f2ff;text-shadow:0 0 3px #36c7ff77;border-radius:3px;border-color:#020810;
+ box-shadow:0 0 0 4px #172638,0 2px 0 4px #829ab4,inset 0 0 8px #000
+}
+.main-unit .main-chord {background:#192d43;color:#f1f7ff;border:1px solid #7990a9;box-shadow:0 2px 0 #101e2d;font:600 clamp(10px,4cqw,14px)/1.2 "Segoe UI",sans-serif;padding:2cqw 0;border-radius:2cqw}
+.main-unit .main-chord[aria-pressed=true] {background:#c05609;box-shadow:inset 0 2px 4px #0005}
+.module {border-radius:3%;background:linear-gradient(135deg,#fffdf5,#ded8ca);box-shadow:inset 0 2px 2px white,inset 0 0 0 1px #beb8ab,0 8px #908676,0 18px 22px #0005;container-type:inline-size}
+.module::after {content:"Kreuzungsmodul";position:absolute;left:12%;top:10%;color:#565550;font-size:3.3cqw;font-weight:650;letter-spacing:-.05cqw}
+.screw {box-shadow:0 0 0 1px #0005,0 1px 2px #fff9,inset 0 0 2px #0008}
+.module-key {box-shadow:0 0 0 2px #402710,0 0 0 3px #b29d85,0 4px 5px #0007,inset 1px 2px 3px #ffdb9d}
+.module .module-key:after {content:attr(title);position:absolute;left:150%;top:50%;transform:translateY(-50%);white-space:nowrap;color:#544f47;font:600 2.15cqw "Segoe UI",sans-serif}
+.board-lamp,.unit-rgb {box-sizing:border-box;box-shadow:inset 1px 2px 4px #000b,0 1px 2px #fff9}
+.board-lamp.on {box-shadow:inset 1px 2px 4px #fffa,0 0 9px var(--lit),0 0 20px color-mix(in srgb,var(--lit) 45%,transparent)}
+.keypad-board {background:linear-gradient(135deg,#4c6279,#27384d)}
+.keypad-key {background:linear-gradient(#2c4056,#1a293c);border-color:#6e829b}
+@media(prefers-reduced-motion:no-preference) {
+ .module-key,.main-chord,.keypad-key {transition:filter .1s,box-shadow .1s,translate .1s}
+ .module-key[aria-pressed=true],.main-chord[aria-pressed=true] {translate:0 2px}
+}
+@media(max-width:780px) {
+ body {padding-inline:12px}
+ .dashboard {padding:14px 0}
+ .connection-toolbar {gap:8px}
+ .connection-options {width:100%}
+ .connection-option {flex:auto;justify-content:space-between}
+ .connection-option .connection-state {margin-left:auto}
+ .unit-stage {padding-block:20px}
+ .actions button {height:34px}
+}
+@media(max-width:520px) {
+ .connection-option {width:100%}
+ .run-info {gap:5px 12px}
+ .unit-card h2,.coupled-card>h2 {font-size:16px}
+ .visual-switch button,.assembly-rig .visual-switch button {padding:5px 8px}
+}
 </style></head><body>
-<h1>MiniCtrlBox – digitaler Zwilling</h1>
-<p id="program-banner" class="program-banner" role="status">Kein Anwenderprogramm läuft · Alle Ampeln aus</p>
-<div class="buttons"><button id="twin-restart" onclick="restartTwin()" title="Twin und zuletzt geladenes Programm neu starten; EEPROM bleibt erhalten">Twin neu starten</button></div>
+<header class="dashboard">
+<div class="identity"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="2.5" y="4" width="17" height="17" rx="2"/>
+    <path d="M7 2v2m7-2v2m5.5 5H22m-2.5 3H22m-2.5 3H22"/>
+    <rect x="5.5" y="8" width="8" height="5" rx=".6"/>
+  </g>
+  <g fill="currentColor">
+    <circle cx="16.5" cy="9" r=".8"/>
+    <circle cx="16.5" cy="12" r=".8"/>
+    <circle cx="6.5" cy="17" r="1.2"/>
+    <circle cx="15.5" cy="17" r="1.2"/>
+  </g>
+</svg>
+<h1>MiniCtrlBox <span>Digital Twin</span></h1></div>
+<div class="actions">
+<button id="twin-restart" onclick="restartTwin()" title="Twin und zuletzt geladenes Programm neu starten. EEPROM bleibt erhalten."><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></svg>Twin neu starten</button>
+<button id="theme" aria-label="Helles Design" aria-pressed="false" title="Helles Design"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0"/></svg></button>
+<button id="fullscreen" aria-label="Vollbild" aria-pressed="false" title="Vollbild"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+</div></header>
+<div class="run-info"><strong id="project-name"></strong><p id="program-banner" class="program-banner" role="status">Verbindung wird aufgebaut …</p></div>
 <p id="twin-status" class="status" role="status" aria-live="polite"></p>
 <details id="task-schedule" class="task-schedule" hidden>
 <summary>Thread-Prioritäten</summary>
@@ -423,11 +575,11 @@ body{max-width:1400px;margin:auto}.tabs{display:flex;gap:6px;border-bottom:1px s
 <p id="task-interruption" hidden></p>
 </details>
 <div class="connection-toolbar" role="group" aria-label="Erweiterung mit MiniCtrlBox verbinden">
-<span class="connection-source">MiniCtrlBox</span><span class="connection-arrow" aria-hidden="true">&#8596;</span>
+<span class="connection-source">Erweiterungen</span>
 <div class="connection-options">
-<button id="connection-toggle" class="connection-option" aria-pressed="false" onclick="toggleConnection()"><span>Kreuzungsmodul</span><span id="connection-status" class="connection-state">Getrennt</span></button>
-<button id="slb-connection-toggle" class="connection-option" aria-pressed="false" onclick="toggleSLBConnection()"><span>SwitchLEDBoard</span><span id="slb-connection-status" class="connection-state">Getrennt</span></button>
-<button id="keypad-connection-toggle" class="connection-option" aria-pressed="false" onclick="toggleKeyPadConnection()"><span>Tastaturmodul</span><span id="keypad-connection-status" class="connection-state">Getrennt</span></button>
+<button id="connection-toggle" class="connection-option" aria-pressed="false" onclick="toggleConnection()"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 2h8v20H8zM11 6h2m-2 6h2m-2 6h2"/></svg><span>Kreuzungsmodul</span><span id="connection-status" class="connection-state">Getrennt</span></button>
+<button id="slb-connection-toggle" class="connection-option" aria-pressed="false" onclick="toggleSLBConnection()"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3M6 4h5v6H6zM13 14h5v6h-5z"/></svg><span>SwitchLEDBoard</span><span id="slb-connection-status" class="connection-state">Getrennt</span></button>
+<button id="keypad-connection-toggle" class="connection-option" aria-pressed="false" onclick="toggleKeyPadConnection()"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h18v18H3zM8 8h.1m4 0h.1m4 0h.1M8 12h.1m4 0h.1m4 0h.1M8 16h.1m4 0h.1m4 0h.1"/></svg><span>Tastaturmodul</span><span id="keypad-connection-status" class="connection-state">Getrennt</span></button>
 </div></div>
 <div id="connection-layout" class="connection-layout" role="group" aria-label="MiniCtrlBox und Erweiterungen">
 
@@ -451,7 +603,7 @@ body{max-width:1400px;margin:auto}.tabs{display:flex;gap:6px;border-bottom:1px s
 <div id="panel-1-view" class="tab-panel" role="tabpanel" aria-labelledby="tab-1-view"><div class="unit-stage"><div class="main-unit" role="group" aria-label="MiniCtrlBox nach Hardwarevorlage">
 <span class="can-socket first" title="CAN-Anschluss"></span><span class="can-socket second" title="CAN-Anschluss"></span><span id="module-1-socket" class="expansion-socket" title="Erweiterungsanschluss rechts"></span>
 <span class="screw tl"></span><span class="screw tr"></span><span class="screw bl"></span><span class="screw br"></span>
-<span class="unit-number">1</span><div id="oled" class="oled unit-oled" role="button" tabindex="0" aria-label="OLED-Display vergrößern" aria-haspopup="dialog" onclick="openOLED()"></div>
+<span class="unit-number">MiniCtrlBox</span><div id="oled" class="oled unit-oled" role="button" tabindex="0" aria-label="OLED-Display vergrößern" aria-haspopup="dialog" onclick="openOLED()"></div>
 <div class="unit-rgb" id="unit-rgb-0" style="top:40%" role="img" aria-label="RGB-LED 0"></div>
 <div class="unit-rgb" id="unit-rgb-1" style="top:54%" role="img" aria-label="RGB-LED 1"></div>
 <button id="main-key-left" class="module-key key-left" aria-label="Linker Taster 2" aria-pressed="false" title="Linker Taster 2"></button>
@@ -519,6 +671,27 @@ body{max-width:1400px;margin:auto}.tabs{display:flex;gap:6px;border-bottom:1px s
 <dialog id="oled-zoom" aria-labelledby="oled-zoom-title"><div class="oled-zoom-header"><h2 id="oled-zoom-title">OLED-Display</h2><button onclick="document.getElementById('oled-zoom').close()">Schließen</button></div><pre id="oled-zoom-text" aria-label="OLED-Inhalt"></pre></dialog>
 <script>
 const $=id=>document.getElementById(id);let state={},actionQueue=Promise.resolve(),twinRestarting=false;
+function applyTheme(light){
+ document.documentElement.dataset.theme=light?'light':'dark';
+ $('theme').setAttribute('aria-pressed',String(light));
+ $('theme').title=light?'Dunkles Design':'Helles Design';
+}
+try { applyTheme(localStorage.getItem('mcb-theme')==='light') } catch { applyTheme(false) }
+$('theme').addEventListener('click',()=>{
+ applyTheme(document.documentElement.dataset.theme!=='light');
+ try { localStorage.setItem('mcb-theme',document.documentElement.dataset.theme) } catch {}
+});
+$('fullscreen').hidden=!document.fullscreenEnabled;
+$('fullscreen').addEventListener('click',async()=>{
+ try {
+  if(document.fullscreenElement)await document.exitFullscreen();
+  else await document.documentElement.requestFullscreen();
+ } catch { $('twin-status').textContent='Vollbild ist in diesem Fenster nicht verfügbar.' }
+});
+document.addEventListener('fullscreenchange',()=>{
+ $('fullscreen').setAttribute('aria-pressed',String(!!document.fullscreenElement));
+ $('fullscreen').title=document.fullscreenElement?'Vollbild beenden':'Vollbild';
+});
 async function api(path,body){let o={};if(body)o={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};let r=await fetch(path,o);if(!r.ok)throw Error(await r.text());return r.json()}
 function act(action,extra={}){actionQueue=actionQueue.catch(()=>{}).then(async()=>{state=await api('/api/action',{action,...extra});render()});return actionQueue}
 function textAct(action,id){act(action,{text:$(id).value,...(action==='can'?{identifier:$('canId').value}:{})})}function actor(name,v){act('actor',{name,state:v})}
@@ -760,7 +933,19 @@ function render(){
  streetSignals.forEach((signal,n)=>state[signal.channel].forEach((on,i)=>showLamp('street-'+n+'-'+i,on)));
  pedestrianSignals.forEach((signal,n)=>signal.leds.forEach((led,i)=>{const lamp=$('pedestrian-'+n+'-'+i);showLamp(lamp.id,state.remote_led[led]);lamp.setAttribute('aria-pressed',String(state.remote_led[led]))}));
  if(!connected){heldKeys.clear();for(let i=0;i<4;i++)$('key-'+i).setAttribute('aria-pressed','false')}
- const programText=state.program_running?'Anwenderprogramm läuft':'Kein Anwenderprogramm läuft';$('phase').textContent=programText;$('program-banner').textContent=programText+(state.program_running?' · '+state.program_path:' · Alle Ampeln aus');$('program-status').textContent=state.program_error||programText;$('program-stop').disabled=!state.program_running;
+ const programText=state.program_running?'Anwenderprogramm läuft':'Kein Anwenderprogramm läuft';
+ $('phase').textContent=programText;
+ const projectPath=state.program_path||'';
+ const projectName=projectPath.split(/[\\/]/).filter(Boolean).pop()||'';
+ if($('project-name').title!==projectPath){
+  $('project-name').textContent=projectName;
+  $('project-name').title=projectPath;
+ }
+ const runStatus=state.program_error?'Programmfehler':state.program_running?'Programm läuft':'Kein Programm aktiv';
+ const banner=$('program-banner');
+ if(banner.textContent!==runStatus)banner.textContent=runStatus;
+ banner.classList.toggle('running',state.program_running&&!state.program_error);
+ $('program-status').textContent=state.program_error||programText;$('program-stop').disabled=!state.program_running;
  $('twin-restart').disabled=twinRestarting||!!state.program_debug;
  if(!$('program-path').dataset.initialized){$('program-path').value=state.program_path;$('program-path').dataset.initialized='true'}
  state.ew.forEach((on,i)=>showLamp('lamp-h-'+i,on));state.ns.forEach((on,i)=>showLamp('lamp-v-'+i,on));
@@ -773,6 +958,10 @@ function render(){
  $('relais').checked=state.actors.relais;$('buzzer').checked=state.actors.buzzer;$('actorLed').checked=state.actors.led;
 }
 const liveStates=new EventSource('/api/events');
+liveStates.onerror=()=>{
+ $('program-banner').textContent='Verbindung unterbrochen';
+ $('program-banner').classList.remove('running');
+};
 liveStates.onmessage=event=>{state=JSON.parse(event.data);render()};
 // EventSource reconnects automatically; no independent slow polling clock.
 </script></body></html>"""

@@ -1,5 +1,7 @@
 # Bedienung der MiniCtrlBox-Erweiterung
 
+Ab **0.4.0** zeigt der Simulator oben den Projektordner und den Programmstatus. Mit der Maus über dem Ordnernamen siehst du den vollständigen Pfad. Das Sonnensymbol wechselt zwischen hellem und dunklem Design. Der Browser speichert die Auswahl für die jeweilige Simulatoradresse, sofern der lokale Speicher verfügbar ist. Das Vollbildsymbol erscheint, wenn das Fenster Vollbild unterstützt. Mit **Esc** verlässt du den Vollbildmodus.
+
 Neu beim Programmieren? Das [Begriffslexikon](begriffe/README.md) erklärt die verlinkten Fachbegriffe mit Beispielen. Ein sinnvoller Einstieg ist [Quellcode → Build → Firmware](begriffe/README.md#wo-anfangen).
 
 Für kurze LED-Impulse siehe [Blinken mit 20 ms im Digital Twin](BLINKEN.md): Ab 0.3.14 werden Änderungen über eine dauerhafte Verbindung übertragen. Bildschirm und Betriebssystem begrenzen weiterhin die sichtbare zeitliche Genauigkeit.
