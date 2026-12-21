@@ -203,9 +203,9 @@ Die Aufnahmen zeigen Version 0.6.0. Wähle eine Erweiterung aus, um sie mit der 
 
 ### Kreuzungsmodul in der Straßenansicht
 
-Mit **Platine / Ampeln** wechselst du die Darstellung. Die Ampeln zeigen die Ausgänge des [Kreuzungsprogramms](examples/kreuzungsmodul). Über das Sonnensymbol wechselst du zum hellen Design.
+Mit **Platine / Ampeln** wechselst du die Darstellung. Die Ampeln zeigen die Ausgänge des [Kreuzungsprogramms](examples/kreuzungsmodul).
 
-![Laufende Kreuzungsdemo mit Fahrzeug- und Fußgängerampeln im hellen Design](docs/images/traffic.png)
+![Laufende Kreuzungsdemo mit Fahrzeug- und Fußgängerampeln im Dunkelmodus](docs/images/traffic.png)
 
 <details>
 <summary><strong>SwitchLEDBoard mit laufendem Beispiel anzeigen</strong></summary>
