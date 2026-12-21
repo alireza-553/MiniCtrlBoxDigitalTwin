@@ -389,7 +389,7 @@ body{max-width:1400px;margin:auto}.tabs{display:flex;gap:6px;border-bottom:1px s
 .task-legend span::before{content:"";display:inline-block;width:.72em;height:.72em;margin-right:.4em;border-radius:2px;background:var(--swatch)}
 .task-grid{overflow-x:auto;padding-bottom:6px}
 .task-grid:focus-visible{outline:2px solid #8ed2ff;outline-offset:2px}
-.task-chart{padding-right:1.25rem;font-size:.85rem}
+.task-chart{padding-right:2rem;font-size:.85rem}
 .task-lane,.task-axis{display:grid;grid-template-columns:minmax(6rem,23%) minmax(0,1fr)}
 .task-label{background:#202d39;border:1px solid #465b70;border-right:0;border-top:0;padding:6px 10px;overflow-wrap:anywhere}
 .task-lane:first-child .task-label,.task-lane:first-child .task-track{border-top:1px solid #465b70}
@@ -401,8 +401,15 @@ body{max-width:1400px;margin:auto}.tabs{display:flex;gap:6px;border-bottom:1px s
 .task-period.task-idle{min-width:0;background:#64778d}
 .task-period.interrupted{box-shadow:inset -3px 0 #ffd376;z-index:1}
 .task-unrecorded{position:absolute;inset-block:0;left:0;background:repeating-linear-gradient(135deg,#263646 0 4px,#1c2b39 4px 8px)}
-.task-ticks{position:relative;height:1.65rem;margin-top:4px;color:#b4c6d9;font-variant-numeric:tabular-nums}
+.task-ticks{container-type:inline-size;position:relative;height:1.65rem;margin-top:4px;color:#b4c6d9;font-variant-numeric:tabular-nums}
 .task-tick{position:absolute;transform:translateX(-50%);white-space:nowrap;font-size:.75rem}
+/* Keep the time window endpoints readable in a split editor. */
+@container (max-width:14rem) {
+ .task-tick:nth-child(even) {display:none}
+}
+@container (max-width:7rem) {
+ .task-tick:nth-child(3) {display:none}
+}
 /* Decorative extension cable follows the actual sockets, including stacked modules. */
 .assembly-stage{position:relative}
 .assembly-rig,.assembly-rig.slb-coupling,.assembly-rig.keypad-coupling{--connector-gap:.23}
