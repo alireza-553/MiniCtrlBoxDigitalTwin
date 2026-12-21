@@ -512,7 +512,6 @@ button:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visi
 .module::after {content:"Kreuzungsmodul";position:absolute;left:12%;top:10%;color:#565550;font-size:3.3cqw;font-weight:650;letter-spacing:-.05cqw}
 .screw {box-shadow:0 0 0 1px #0005,0 1px 2px #fff9,inset 0 0 2px #0008}
 .module-key {box-shadow:0 0 0 2px #402710,0 0 0 3px #b29d85,0 4px 5px #0007,inset 1px 2px 3px #ffdb9d}
-.module .module-key:after {content:attr(title);position:absolute;left:150%;top:50%;transform:translateY(-50%);white-space:nowrap;color:#544f47;font:600 2.15cqw "Segoe UI",sans-serif}
 .board-lamp,.unit-rgb {box-sizing:border-box;box-shadow:inset 1px 2px 4px #000b,0 1px 2px #fff9}
 .board-lamp.on {box-shadow:inset 1px 2px 4px #fffa,0 0 9px var(--lit),0 0 20px color-mix(in srgb,var(--lit) 45%,transparent)}
 .keypad-board {background:linear-gradient(135deg,#4c6279,#27384d)}
