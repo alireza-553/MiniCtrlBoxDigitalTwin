@@ -88,7 +88,7 @@ function harness(options = {}) {
                         const src = value.match(/ src="([^"]+)"/)?.[1];
                         calls.opened.push([viewType, src]);
                     } },
-                    reveal() { this.reveals++; },
+                    reveal(column) { this.reveals++; this.revealedColumn = column; },
                     onDidDispose(callback) { onDispose = callback; },
                     dispose() { onDispose(); },
                 };
@@ -427,6 +427,7 @@ test('automatically starts the backend before uploading when it is not running',
 test('automatic port is used consistently for upload, open, restart and debug', async () => {
     const h = harness({ noConfig: true, assignedPort: 23456 });
     await h.commands.get('mcbDigitalTwin.upload')();
+    h.calls.panels[0].viewColumn = 2; // The user moved the Twin to a split editor.
     await h.commands.get('mcbDigitalTwin.open')();
     await h.commands.get('mcbDigitalTwin.restart')();
     await h.commands.get('mcbDigitalTwin.debug')();
@@ -438,6 +439,7 @@ test('automatic port is used consistently for upload, open, restart and debug', 
     assert.deepEqual(h.calls.opened, [['mcbDigitalTwin.surface', 'http://127.0.0.1:23456/']]);
     assert.equal(h.calls.panels.length, 1);
     assert.equal(h.calls.panels[0].reveals, 3);
+    assert.equal(h.calls.panels[0].revealedColumn, 2);
     assert.equal(h.calls.debug[0].configuration.mcbPort, 23456);
     assert.deepEqual(h.calls.errors, []);
 });
