@@ -8,7 +8,7 @@ Für kurze LED-Impulse siehe [Blinken mit 20 ms im Digital Twin](BLINKEN.md): Ab
 
 Bei [FreeRTOS-Tasks](BLINKEN.md#thread-prioritäten) bestimmt der Prioritätswert aus `xTaskCreate`, welcher bereite Task am nächsten Wechselpunkt ausgeführt wird.
 
-Die gekoppelte Modulansicht passt sich der Breite des VS-Code-Tabs oder Browserfensters an. Bei wenig Platz steht die MiniCtrlBox über dem verbundenen Modul. Bei gleicher Fensterbreite behält die MiniCtrlBox ihre Größe, wenn du ein Modul verbindest oder trennst.
+Die gekoppelte Modulansicht passt sich der Breite des VS-Code-Tabs oder Browserfensters an. Bei wenig Platz steht die MiniCtrlBox über dem verbundenen Modul. Ein Kabel führt vom rechten Anschluss der Box zum linken Anschluss der Erweiterung und folgt beiden Anschlüssen beim Verschieben der Trennlinie. Bei gleicher Fensterbreite behält die MiniCtrlBox ihre Größe, wenn du ein Modul verbindest oder trennst.
 
 Das Symbol mit zwei verbundenen Kreisen unter dem OLED bedient beide Taster. Beim erneuten Öffnen des Twins in VS Code bleibt die gewählte Editorgruppe erhalten. Die Schaltfläche mit der Maus oder per Touch gedrückt halten und wieder loslassen, um beide orangefarbenen Haupttaster gleichzeitig zu bedienen. Mit Tastaturfokus funktionieren auch Leertaste und Enter. Das eignet sich etwa zum Demo-Wechsel in einem Anwenderprogramm. Die beiden einzelnen Taster bleiben separat bedienbar. Abbruch, Fokusverlust oder Wechsel zur Einstellungsansicht geben die Taster wieder frei. Die Schaltfläche ist auch in der gekoppelten Ansicht mit einer Erweiterung verfügbar.
 
