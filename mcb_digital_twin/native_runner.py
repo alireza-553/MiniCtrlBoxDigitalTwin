@@ -13,9 +13,11 @@ import time
 from uuid import uuid4
 
 try:
+    from .desktop_services import SERVICES
     from .desktop_rtos import RTOS
     from .desktop_peripherals import STORAGE, EEPROM, TWAI, MINICTRLBOX_PERIPHERALS
 except ImportError:
+    from desktop_services import SERVICES
     from desktop_rtos import RTOS
     from desktop_peripherals import STORAGE, EEPROM, TWAI, MINICTRLBOX_PERIPHERALS
 
@@ -23,6 +25,7 @@ except ImportError:
 ARDUINO = r'''
 #pragma once
 #include <cstdint>
+#include <cstddef>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -46,16 +49,17 @@ inline void (*twinSLBInterruptCallback)()=nullptr, (*twinOOPInterruptCallback)()
 inline int twinKeyPadLEDs=0, twinKeyPadKey=0xff, twinKeyPadInterruptKey=0xff;
 inline bool twinKeyPadBeeper=false;
 inline void (*twinKeyPadInterruptCallback)()=nullptr;
-inline void pinMode(int,int) {}
+inline std::array<bool,32> twinInput{};
+inline void pinMode(int pin,int mode){if(pin>=0 && pin<32)twinInput[pin]=mode!=OUTPUT;}
 namespace twinTasks { inline void checkpoint(); }
 inline void digitalWrite(int pin,int value) { twinTasks::checkpoint(); if(pin>=0&&pin<32)twinPins[pin]=value!=0; }
-inline int digitalRead(int pin) { twinTasks::checkpoint(); return pin>=0&&pin<32?twinPins[pin].load():0; }
+inline int digitalRead(int pin) { twinTasks::checkpoint(); return pin>=0&&pin<32?(twinInput[pin] && (pin==0||pin==3) ? !twinDown[pin] : twinPins[pin].load()):0; }
 inline unsigned long millis() {
  twinTasks::checkpoint();
  static auto start=std::chrono::steady_clock::now();
  return (unsigned long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-start).count();
 }
-''' + RTOS + r'''
+''' + RTOS + SERVICES + r'''
 inline void (*twinDuringDelay)()=nullptr;
 inline thread_local bool twinRunnerThread=false;
 inline void delay(unsigned long ms) {
@@ -221,7 +225,14 @@ void reportTasks(){
   std::cout<<"{\"id\":"<<task.id<<",\"base\":"<<task.base<<",\"priority\":"<<task.priority<<",\"name\":";
   quoted(task.name);
   std::cout<<",\"status\":";quoted(status);
+  std::cout<<",\"stack\":"<<task.stackBytes<<",\"peak\":"<<task.peak;
+  if(task.notifying)std::cout<<",\"notify\":true";
+  if(task.readyAt<=now && !task.ended && !task.suspended && scheduler.running!=&task){
+   auto waited=std::chrono::duration_cast<std::chrono::milliseconds>(now-task.readyAt).count();
+   if(waited>=1000)std::cout<<",\"starved_ms\":"<<waited;
+  }
   if(auto* r=task.resource){
+   if(r->kind==twinTasks::Resource::Events)std::cout<<",\"mask\":"<<task.mask<<",\"all\":"<<int(task.all);
    std::cout<<",\"resource\":";quoted(r->name());
    std::cout<<",\"count\":"<<r->count<<",\"capacity\":"<<r->capacity<<",\"sending\":"<<int(task.sending);
    if(task.owner())std::cout<<",\"owner\":"<<task.owner()->id;
@@ -229,7 +240,7 @@ void reportTasks(){
   }
   std::cout<<'}';
  }
- std::cout<<"]";
+ std::cout<<"],\"heap_free\":"<<scheduler.freeHeap()<<",\"heap_total\":"<<scheduler.heapSize;
 }
 void snapshot(bool waiting=false,bool locked=false){
  std::cout<<"{\"waiting\":"<<(waiting?"true":"false")<<",\"pins\":[";for(int i=0;i<8;i++){if(i)std::cout<<',';std::cout<<twinPins[i];}
@@ -253,7 +264,7 @@ void snapshot(bool waiting=false,bool locked=false){
  std::cout<<"]}"<<std::endl;
 }
 std::string unhex(const std::string& text){std::string result;if(text=="-")return result;for(size_t i=0;i+1<text.size();i+=2)result+=char(std::stoul(text.substr(i,2),nullptr,16));return result;}
-void button(int pin,bool down){if(down!=twinDown[pin]){if(down)twinPressed[pin]=true;else twinReleased[pin]=true;twinDown[pin]=down;}}
+void button(int pin,bool down){if(down!=twinDown[pin]){if(down)twinPressed[pin]=true;else twinReleased[pin]=true;twinDown[pin]=down;twinEdge(pin,!down);}}
 void switches(int& current,int next,int mask,int& flags,void (*callback)()) {int changed=current^next;current=next;flags|=changed&mask;if((changed&mask)&&callback)callback();}
 void keypad(int next){if(next!=twinKeyPadKey){twinKeyPadKey=next;if(next<16){twinKeyPadInterruptKey=next;if(twinKeyPadInterruptCallback)twinKeyPadInterruptCallback();}}}
 int main(int argc,char** argv){
@@ -263,7 +274,10 @@ int main(int argc,char** argv){
  if(argc>1&&std::string(argv[1])=="--debug-wait"){std::string gate;if(!std::getline(std::cin,gate)||gate!="go")return 0;}
  twinDuringDelay=[](){snapshot(true);};
  twinTasks::heartbeat=[](){
-  if(!twinTasks::scheduler.running){snapshot(true,true);return;}
+  if(!twinTasks::scheduler.running || twinTasks::scheduler.running==twinTasks::current){
+   snapshot(true,true);
+   return;
+  }
   std::cout<<"{\"waiting\":true,\"partial\":true";
   reportTasks();
   std::cout<<"}"<<std::endl;
@@ -445,7 +459,7 @@ class NativeProgram:
         self.build.mkdir()
         build = self.build
         (build / "freertos").mkdir()
-        for header in ("FreeRTOS", "task", "queue", "semphr"):
+        for header in ("FreeRTOS", "task", "queue", "semphr", "event_groups", "timers"):
             (build / "freertos" / (header + ".h")).write_text('#include "Arduino.h"\n', encoding="utf-8")
         (build / "Arduino.h").write_text(ARDUINO, encoding="utf-8")
         (build / "MiniCtrlBox.h").write_text(MINICTRLBOX, encoding="utf-8")

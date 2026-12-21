@@ -1,5 +1,11 @@
 # Versionshistorie
 
+## v0.6.0 – Signale, Timer und Speicher im Digital Twin
+
+- Tasterflanken und simulierte Timer lösen Rückruffunktionen aus. Tasks kommunizieren über Event Groups und direkte Benachrichtigungen.
+- Gleich priorisierte Tasks wechseln an den Wechselpunkten automatisch. Die Ansicht warnt vor möglicher Starvation und zeigt ein Heap-Modell sowie Stack-Stichproben.
+- Das [Signalbeispiel](docs/FREERTOS.md#signale-und-timer-ab-060) verbindet einen Taster mit einem Software-Timer.
+
 ## v0.5.0 – FreeRTOS im Digital Twin
 
 - Der C++-Adapter unterstützt Mutex, binäre und zählende Semaphore, FIFO-Queues, Prioritätsvererbung und Prioritätswechsel. Tasks lassen sich pausieren, fortsetzen und löschen.

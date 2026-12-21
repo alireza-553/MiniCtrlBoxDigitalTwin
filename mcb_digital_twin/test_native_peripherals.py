@@ -165,6 +165,110 @@ void loop(){}
         self.controller.action({"action": "program_start", "path": self.directory.name})
         self.assertEqual(self.controller.state()["oled"][0], "1 1 0 20 500")
 
+    def test_event_groups_and_notifications(self):
+        self.start('''
+#include <freertos/event_groups.h>
+EventGroupHandle_t g;
+TaskHandle_t a,b;
+void worker(void* arg){
+ int pin=arg?1:0;
+ auto bits=xEventGroupWaitBits(g,3,pdTRUE,pdTRUE,portMAX_DELAY);
+ digitalWrite(pin,bits==3);
+ uint32_t v=0;
+ if(arg)digitalWrite(2,xTaskNotifyWait(0,~0u,&v,portMAX_DELAY) && v==17);
+ else digitalWrite(3,ulTaskNotifyTake(pdTRUE,portMAX_DELAY)==1);
+}
+void setup(){
+ g=xEventGroupCreate();
+ xTaskCreate(worker,"A",4096,nullptr,3,&a);
+ xTaskCreate(worker,"B",4096,&g,4,&b);
+ xEventGroupSetBits(g,1);
+ delay(300);
+ xEventGroupSetBits(g,2);
+ digitalWrite(4,xEventGroupGetBits(g)==0);
+ xTaskNotifyGive(a);
+ xTaskNotify(b,17,eSetBits);
+ digitalWrite(5,!xEventGroupWaitBits(g,4,0,0,15) && !ulTaskNotifyTake(0,15));
+ vEventGroupDelete(g);
+}
+void loop(){}
+''')
+        state = self.wait_for(lambda s: sum(t.get("mask") == 3 for t in s["task_states"]) == 2)
+        self.assertEqual(state["task_states"][1]["count"], 1)
+        self.assertGreater(state["task_states"][1]["peak"], 0)
+        self.wait_for(lambda s: self.controller.program.snapshot["pins"][5])
+        self.assertEqual(self.controller.program.snapshot["pins"][:6], [1]*6)
+
+    def test_gpio_and_timer_callbacks(self):
+        self.start('''
+#include <freertos/timers.h>
+int calls=0;
+void tick(TimerHandle_t t){
+ if(++calls==3){xTimerStop(t,0);digitalWrite(1,1);}
+}
+void IRAM_ATTR alarm(){digitalWrite(2,1);}
+void IRAM_ATTR press(){digitalWrite(4,digitalRead(0)==LOW);}
+void setup(){
+ pinMode(0,INPUT_PULLUP);
+ attachInterrupt(digitalPinToInterrupt(0),press,FALLING);
+ auto hw=timerBegin(0,80,true);
+ timerAttachInterrupt(hw,alarm,true);
+ timerAlarmWrite(hw,50000,false);
+ timerAlarmEnable(hw);
+ auto t=xTimerCreate("tick",25,pdTRUE,nullptr,tick);
+ xTimerStart(t,0);
+ delay(230);
+ digitalWrite(5,calls==3 && !xTimerIsTimerActive(t));
+ timerEnd(hw);
+ xTimerDelete(t,0);
+}
+void loop(){}
+''')
+        self.wait_for(lambda s: self.controller.program.snapshot["pins"][5])
+        self.controller.action({"action": "main_buttons", "states": {"left": True, "right": False}})
+        self.wait_for(lambda s: self.controller.program.snapshot["pins"][4])
+        self.assertEqual(self.controller.program.snapshot["pins"][1:3], [1, 1])
+
+    def test_slices_and_heap(self):
+        self.start('''
+#include <Arduino.h>
+bool seen=false;
+void peer(void*){seen=true;}
+void low(void*){digitalWrite(1,1);}
+void setup(){
+ auto free=xPortGetFreeHeapSize();
+ void* p=pvPortMalloc(123);
+ digitalWrite(2,p && xPortGetFreeHeapSize()==free-123 && !pvPortMalloc(free));
+ vPortFree(p);
+ digitalWrite(3,xPortGetFreeHeapSize()==free);
+ xTaskCreate(peer,"peer",4096,nullptr,1,nullptr);
+ auto start=millis();
+ while(!seen && millis()-start<100){}
+ digitalWrite(4,seen);
+ xTaskCreate(low,"low",3072,nullptr,0,nullptr);
+}
+void loop(){}
+''')
+        state = self.wait_for(lambda s: len(s["task_states"]) == 3)
+        self.assertEqual(self.controller.program.snapshot["pins"][2:5], [1]*3)
+        self.assertEqual(state["task_states"][2]["stack"], 3072)
+        self.assertGreater(state["heap_total"], state["heap_free"])
+
+    def test_starvation_warning_and_recovery(self):
+        self.start('''
+#include <Arduino.h>
+void low(void*){digitalWrite(1,1);}
+void busy(void*){auto start=millis();while(millis()-start<1800){}}
+void setup(){
+ xTaskCreate(low,"low",2048,nullptr,0,nullptr);
+ xTaskCreate(busy,"busy",4096,nullptr,3,nullptr);
+}
+void loop(){}
+''')
+        state = self.wait_for(lambda s: any(t.get("starved_ms") for t in s["task_states"]))
+        self.assertEqual(state["task_states"][1]["status"], "ready")
+        self.wait_for(lambda s: s["task_states"][1]["status"] == "ended")
+
     def test_mutex_inheritance_and_priority_restore(self):
         self.start('''
 #include "freertos/semphr.h"
