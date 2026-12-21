@@ -561,7 +561,7 @@ async function openAtPort(port) {
         twinView = { panel };
         panel.onDidDispose(() => { twinView = undefined; });
     } else {
-        twinView.panel.reveal();
+        twinView.panel.reveal(twinView.panel.viewColumn);
     }
     if (twinView.url !== url.href) {
         const src = url.href.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
@@ -570,6 +570,7 @@ async function openAtPort(port) {
 <head>
     <meta charset="utf-8">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; frame-src ${url.origin}">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>MiniCtrlBox Digital Twin</title>
     <style>html, body { height: 100%; margin: 0; padding: 0; } iframe { display: block; width: 100%; height: 100%; border: 0; }</style>
 </head>
