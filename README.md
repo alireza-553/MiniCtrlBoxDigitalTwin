@@ -4,6 +4,10 @@ Führe dein C++-Projekt in VS Code aus und beobachte direkt, wie dein Programm a
 
 **[VSIX herunterladen](https://github.com/alireza-553/MiniCtrlBoxDigitalTwin/releases/latest)** · [Installation](#erweiterung-installieren) · [Beispiele](examples/README.md) · [Bedienung](docs/BEDIENUNG.md) · [Begriffslexikon](docs/begriffe/README.md) · [Video](#video-vorschau)
 
+![MiniCtrlBox mit laufender Kreuzungsdemo und über Kabel verbundener Platine](docs/images/modules.png)
+
+[Weitere Ansichten](#vorschau) · [Thread-Anzeige](#welches-beispiel-passt-zu-meiner-übung)
+
 ## Was lässt sich simulieren?
 
 Die Tabelle beschreibt den **Entwicklungsstand 0.6.0**. Die ersten acht Zeilen zeigen, was bereits mit **v0.3.32** funktioniert. Für die weiteren Funktionen vergleiche die Spalte **Stand** mit der Versionsnummer unter [Releases](https://github.com/alireza-553/MiniCtrlBoxDigitalTwin/releases/latest). Ist der Download älter, kannst du [diesen Quellstand als VSIX bauen](#entwicklung).
@@ -195,19 +199,31 @@ Die Folien stehen zum Scrollen untereinander. Ein Klick auf ein Bild öffnet sei
 
 ## Vorschau
 
-Die folgenden Gerätebilder zeigen eine frühere Oberfläche. In der aktuellen Ansicht wählst du **Kreuzungsmodul**, **SwitchLEDBoard** oder **Tastaturmodul** aus. Wegen der gemeinsamen I²C-Adresse lässt sich jeweils eine Erweiterung verbinden. Ein erneuter Klick trennt sie.
+Die Aufnahmen zeigen Version 0.6.0. Wähle eine Erweiterung aus, um sie mit der MiniCtrlBox zu verbinden. Ein erneuter Klick trennt sie. Wegen der gemeinsamen I²C-Adresse lässt sich jeweils eine Erweiterung anschließen.
 
-### MiniCtrlBox und Kreuzungsmodul
+### Kreuzungsmodul in der Straßenansicht
 
-![Digitaler Zwilling mit MiniCtrlBox und verbundenem Kreuzungsmodul](docs/images/modules.png)
+Mit **Platine / Ampeln** wechselst du die Darstellung. Die Ampeln zeigen die Ausgänge des [Kreuzungsprogramms](examples/kreuzungsmodul). Über das Sonnensymbol wechselst du zum hellen Design.
 
-MiniCtrlBox und Kreuzungsmodul koppeln über ihre seitlichen Steckverbinder zu einer gemeinsamen Ansicht. Einstellungen liegen als Tab direkt im Gerät. OLED und die beiden orangefarbenen Taster gehören zur MiniCtrlBox. Das Bild zeigt das laufende Übungsprogramm.
+![Laufende Kreuzungsdemo mit Fahrzeug- und Fußgängerampeln im hellen Design](docs/images/traffic.png)
 
-### Ampelansicht
+<details>
+<summary><strong>SwitchLEDBoard mit laufendem Beispiel anzeigen</strong></summary>
 
-![Straßenansicht mit zwei Fahrzeugampeln und zwei Fußgängerampeln](docs/images/traffic.png)
+![MiniCtrlBox mit acht Kippschaltern und der LED-Reihe des SwitchLEDBoards](docs/images/switch-led-board.png)
 
-Mit **Platine / Ampeln** oben rechts am Kreuzungsmodul zwischen Platine und Straßenansicht wechseln. Je eine Fahrzeug- und Fußgängerampel bilden ein Paar am gemeinsamen Mast. Beide Ansichten zeigen dieselben Programmausgänge. Ohne laufendes Anwenderprogramm bleiben alle Ampeln aus, wie in dieser Vorschau.
+Öffne das [SwitchLEDBoard-Beispiel](examples/switch-led-board) und betätige die Kippschalter.
+
+</details>
+
+<details>
+<summary><strong>Tastaturmodul anzeigen</strong></summary>
+
+![Angeschlossenes Tastaturmodul mit 16 Tasten, zwei LEDs und Beeper](docs/images/tastatur.png)
+
+Hier ist noch kein Programm aktiv. Dein C++-Programm kann mit `CKeyPad` die Tasten auslesen und LEDs sowie Beeper ansteuern.
+
+</details>
 
 ## Projekt laden und starten
 
