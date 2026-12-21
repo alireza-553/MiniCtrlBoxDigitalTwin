@@ -165,6 +165,170 @@ void loop(){}
         self.controller.action({"action": "program_start", "path": self.directory.name})
         self.assertEqual(self.controller.state()["oled"][0], "1 1 0 20 500")
 
+    def test_mutex_inheritance_and_priority_restore(self):
+        self.start('''
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+SemaphoreHandle_t lock;
+void high(void*){
+ if(xSemaphoreTake(lock,portMAX_DELAY)){
+  digitalWrite(2,HIGH);
+  xSemaphoreGive(lock);
+ }
+ vTaskDelete(nullptr);
+ digitalWrite(3,HIGH);
+}
+void low(void*){
+ xSemaphoreTake(lock,0);
+ xTaskCreate(high,"Empfänger",2048,nullptr,5,nullptr);
+ digitalWrite(0,uxTaskPriorityGet(nullptr)==5);
+ vTaskDelay(450);
+ xSemaphoreGive(lock);
+ digitalWrite(1,uxTaskPriorityGet(nullptr)==2);
+}
+void setup(){
+ lock=xSemaphoreCreateMutex();
+ xTaskCreate(low,"low",2048,nullptr,2,nullptr);
+}
+void loop(){}
+''')
+        state = self.wait_for(lambda s: any(t.get("owner") for t in s["task_states"]))
+        _, low, high = state["task_states"]
+        self.assertEqual((low["base"], low["priority"]), (2, 5))
+        self.assertEqual((high["owner"], high["name"]), (low["id"], "Empfänger"))
+        self.assertFalse(high.get("deadlock"))
+        state = self.wait_for(lambda s: s["task_states"][1]["status"] == "ended")
+        self.assertEqual(self.controller.program.snapshot["pins"][:4], [1, 1, 1, 0])
+        self.assertEqual(state["task_states"][1]["priority"], 2)
+
+    def test_queues_semaphores_and_task_controls(self):
+        self.start('''
+#include "freertos/queue.h"
+#include "freertos/semphr.h"
+QueueHandle_t queue;
+SemaphoreHandle_t ready;
+TaskHandle_t handle;
+void worker(void*){
+ int n=0;
+ xQueueReceive(queue,&n,portMAX_DELAY);
+ digitalWrite(0,n==42);
+ vTaskSuspend(nullptr);
+ digitalWrite(1,uxTaskPriorityGet(nullptr)==4);
+ xSemaphoreGive(ready);
+ vTaskDelay(1000);
+ digitalWrite(6,1);
+}
+void setup(){
+ ready=xSemaphoreCreateBinary();
+ queue=xQueueCreate(1,sizeof(int));
+ xTaskCreate(worker,"worker",1024,nullptr,2,&handle);
+ int n=42;
+ xQueueSend(queue,&n,0);
+ vTaskPrioritySet(handle,4);
+ vTaskResume(handle);
+ digitalWrite(2,xSemaphoreTake(ready,0) && !xSemaphoreTake(ready,15));
+ vTaskDelete(handle);
+ auto count=xSemaphoreCreateCounting(2,1);
+ digitalWrite(3,xSemaphoreGive(count) && !xSemaphoreGive(count) && uxSemaphoreGetCount(count)==2);
+ digitalWrite(4,xQueueSend(queue,&n,0) && !xQueueSend(queue,&n,10));
+ digitalWrite(5,xQueueReceive(queue,&n,0) && n==42 && !xQueueReceive(queue,&n,10));
+ vSemaphoreDelete(count);
+ vSemaphoreDelete(ready);
+ vQueueDelete(queue);
+}
+void loop(){}
+''')
+        self.wait_for(lambda s: len(s["task_states"]) == 2 and not self.controller.program.waiting)
+        self.assertEqual(self.controller.program.snapshot["pins"][:7], [1]*6+[0])
+
+    def test_deadlock_including_loop_task_stays_observable(self):
+        self.start('''
+#include <Arduino.h>
+SemaphoreHandle_t a,b;
+void second(void*){
+ xSemaphoreTake(b,0);
+ xSemaphoreTake(a,portMAX_DELAY);
+}
+void setup(){
+ a=xSemaphoreCreateMutex(); b=xSemaphoreCreateMutex();
+ xSemaphoreTake(a,0);
+ xTaskCreate(second,"second",1024,nullptr,3,nullptr);
+ xSemaphoreTake(b,portMAX_DELAY);
+}
+void loop(){}
+''')
+        state = self.wait_for(lambda s: sum(bool(t.get("deadlock")) for t in s["task_states"]) == 2)
+        self.assertEqual([t["owner"] for t in state["task_states"]], [1, 0])
+        time.sleep(2.2)
+        self.assertTrue(self.controller.program.running)
+        self.assertGreater(self.controller.state()["task_clock_us"], state["task_clock_us"])
+
+    def test_finite_wait_does_not_report_deadlock(self):
+        self.start('''
+#include <Arduino.h>
+void worker(void*){
+ auto lock=xSemaphoreCreateMutex();
+ xSemaphoreTake(lock,0);
+ digitalWrite(0,!xSemaphoreTake(lock,350));
+ xSemaphoreGive(lock);
+}
+void setup(){xTaskCreate(worker,"worker",2048,nullptr,2,nullptr);}
+void loop(){}
+''')
+        state = self.wait_for(lambda s: any(t.get("resource") for t in s["task_states"]))
+        self.assertFalse(any(t.get("deadlock") for t in state["task_states"]))
+        self.wait_for(lambda s: s["task_states"][1]["status"] == "ended")
+        self.assertEqual(self.controller.program.snapshot["pins"][0], 1)
+
+    def test_full_queue_sender_and_paused_receiver(self):
+        self.start('''
+#include <Arduino.h>
+QueueHandle_t q;
+TaskHandle_t receiver;
+void readValues(void*){
+ vTaskSuspend(nullptr);
+ int a=0,b=0;
+ xQueueReceive(q,&a,portMAX_DELAY);
+ xQueueReceive(q,&b,portMAX_DELAY);
+ digitalWrite(0,a==10 && b==20);
+}
+void writeValues(void*){
+ int n=10;
+ xQueueSend(q,&n,0);
+ n=20;
+ xQueueSend(q,&n,portMAX_DELAY);
+}
+void setup(){
+ q=xQueueCreate(1,sizeof(int));
+ xTaskCreate(readValues,"reader",1024,nullptr,2,&receiver);
+ xTaskCreate(writeValues,"writer",1024,nullptr,3,nullptr);
+ vTaskDelay(450);
+ vTaskResume(receiver);
+}
+void loop(){}
+''')
+        state = self.wait_for(lambda s: any(t.get("sending") for t in s["task_states"]))
+        _, reader, writer = state["task_states"]
+        self.assertEqual(reader["status"], "paused")
+        self.assertEqual((writer["resource"], writer["count"]), ("Queue #1", 1))
+        self.wait_for(lambda s: s["task_states"][1]["status"] == "ended")
+        self.assertEqual(self.controller.program.snapshot["pins"][0], 1)
+
+    def test_loop_task_alone_can_deadlock(self):
+        self.start('''
+#include <Arduino.h>
+void setup(){
+ auto lock=xSemaphoreCreateMutex();
+ xSemaphoreTake(lock,0);
+ digitalWrite(0,1);
+ xSemaphoreTake(lock,portMAX_DELAY);
+}
+void loop(){}
+''')
+        state = self.wait_for(lambda s: any(t.get("deadlock") for t in s["task_states"]))
+        self.assertEqual(state["task_states"][0]["owner"], 0)
+        self.assertEqual(self.controller.program.snapshot["pins"][0], 1)
+
     def test_freertos_priority_and_equal_priority_yield(self):
         self.start('''
 #include <MiniCtrlBox.h>
