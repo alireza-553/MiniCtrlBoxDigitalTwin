@@ -72,6 +72,7 @@ class SimulationController:
             "program_error": self.program.error,
             "program_debug": self.program.debug if running else None,
             "task_trace": snapshot.get("task_trace", []),
+            "task_states": snapshot.get("task_states", []),
             "task_clock_us": snapshot.get("task_clock_us", 0),
             "task_trace_start_us": snapshot.get("task_trace_start_us", 0),
             "task_process_id": getattr(self.program.process, "pid", None) if running else None,
@@ -499,6 +500,16 @@ button:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visi
 .module-settings button,#oled-zoom button {background:#2563c2;color:white;font-size:14px}
 .module-settings button:hover,#oled-zoom button:hover {background:#164f9f}
 .task-schedule {padding:14px 18px}
+#task-states {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:8px;margin-top:12px}
+.thread-state {display:grid;align-content:start;min-height:6em;gap:4px;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--signal);border-radius:8px;background:var(--field);font-size:13px;overflow-wrap:anywhere;--signal:#8591a4}
+.thread-state[data-state=active] {--signal:#19b68d}
+.thread-state[data-state=ready] {--signal:#589de9}
+.thread-state[data-state=blocked] {--signal:#dd9a33}
+.thread-state[data-state=paused] {--signal:#aa87e6}
+.thread-state[data-state=deadlock],#task-deadlock {--signal:#ed606a;border-left:4px solid var(--signal);background:color-mix(in srgb,var(--signal) 10%,var(--field))}
+.thread-state span {color:var(--muted)}
+.thread-state strong {color:var(--accent)}
+#task-deadlock {padding:10px;border-radius:6px;color:var(--ink)}
 .task-controls button[aria-pressed=true] {color:var(--accent);border-color:currentColor}
 .task-grid {background:#111c29;border-radius:9px;padding:12px;color:#e8edf2}
 @media(min-width:781px) {
@@ -622,6 +633,8 @@ button:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visi
 <div class="task-chart" id="task-trace"></div>
 </div>
 <p id="task-interruption" hidden></p>
+<p id="task-deadlock" role="alert" hidden></p>
+<div id="task-states" aria-label="Task-Zustände und Abhängigkeiten"></div>
 </details>
 <div class="connection-toolbar" role="group" aria-label="Erweiterung mit MiniCtrlBox verbinden">
 <span class="connection-source">Erweiterungen</span>
@@ -908,28 +921,66 @@ function renderConnection(id,name,connected){
 let taskRun=null,lastTaskPaint=-Infinity;
 let displayedTasks=null, frozenTasks=null;
 const knownTasks=new Map();
+function renderTaskStates(tasks){
+ const names={active:'Aktiv',ready:'Bereit',blocked:'Blockiert',paused:'Pausiert',ended:'Beendet'};
+ const warning=$('task-deadlock');
+ const cycle=tasks.filter(t=>t.deadlock).map(t=>t.name);
+ const message=cycle.length?'Deadlock · '+cycle.join(', ')+' – gegenseitiges oder eigenes Warten auf Mutex ohne Zeitlimit.':'';
+ if(warning.textContent!==message)warning.textContent=message;
+ warning.hidden=!message;
+ const cards=tasks.map(t=>{
+  const card=document.createElement('div');
+  card.className='thread-state';
+  card.dataset.state=t.deadlock?'deadlock':t.status;
+  const line=(tag,text)=>{
+   const el=document.createElement(tag);
+   el.textContent=text;
+   card.append(el);
+  };
+  line('b',t.name+' · '+names[t.status]);
+  if(t.priority>t.base)line('strong','Priorität '+t.base+' → '+t.priority+' (geerbt)');
+  else line('span','Priorität '+t.priority);
+  if(t.resource){
+   const owner=tasks.find(other=>other.id===t.owner);
+   const resource=t.resource.replace('Binary','Binärsemaphor').replace('Counting','Zählsemaphor');
+   line('span',resource+(owner?' → '+owner.name:' · '+t.count+'/'+t.capacity));
+   if(t.resource.startsWith('Queue'))line('span',t.sending?'Wartet auf Platz':'Wartet auf Nachricht');
+   if(owner && owner.base<t.priority && !t.deadlock)line('strong','Prioritätsinversion');
+  }else if(t.status==='blocked')line('span','Zeitverzögerung');
+  return card;
+ });
+ $('task-states').replaceChildren(...cards);
+}
 function renderTaskTrace(trace,now,recordedFrom,run,force=false){
- if(run!==taskRun||!trace.length){
+ const states=state.task_states||[];
+ const empty=!trace.length&&!states.length;
+ if(run!==taskRun||empty){
   knownTasks.clear();
   taskRun=run;
   lastTaskPaint=-Infinity;
   displayedTasks=frozenTasks=null;
   updateTaskFreezeButton();
  }
- $('task-schedule').hidden=!trace.length;
+ $('task-schedule').hidden=empty;
  const chart=$('task-trace');
- if(!trace.length){
+ if(empty){
   if(chart.firstChild)chart.replaceChildren();
+  if($('task-states').firstChild)renderTaskStates([]);
   return;
  }
  for(const {id,name,priority} of trace)knownTasks.set(id,{id,name,priority});
  knownTasks.set(0,{id:0,name:'loopTask',priority:1});
+ if(states.length){
+  knownTasks.clear();
+  for(const t of [...trace,...states])knownTasks.set(t.id,t);
+ }
  if(frozenTasks && !force)return;
  const paintTime=performance.now();
  if(!force && paintTime-lastTaskPaint<100)return;
  lastTaskPaint=paintTime;
  const taskWindowUs=Number($('task-window').value);
- const frame=frozenTasks||{trace,now,recordedFrom,tasks:[...knownTasks.values()],run};
+ const frame=frozenTasks||{trace,now,recordedFrom,tasks:[...knownTasks.values()],run,states};
+ renderTaskStates(frame.states);
  displayedTasks=frame;
  ({trace,now,recordedFrom}=frame);
  const start=now-taskWindowUs;
@@ -953,7 +1004,7 @@ function renderTaskTrace(trace,now,recordedFrom,run,force=false){
  summary.textContent=interruption?interruption.interrupted_by+' unterbricht '+interruption.name+'.':'';
  const timeFormat=new Intl.NumberFormat('de-DE',{maximumFractionDigits:1});
  const ms=time=>timeFormat.format(time/1000);
- const tasks=[...frame.tasks].sort((a,b)=>b.priority-a.priority||a.id-b.id);
+ const tasks=[...frame.tasks].sort((a,b)=>a.id-b.id);
  tasks.push({id:-1,name:'Leerlauf'});
  chart.style.setProperty('--tick-width','12.5%');
  const lanes=tasks.map(task=>{

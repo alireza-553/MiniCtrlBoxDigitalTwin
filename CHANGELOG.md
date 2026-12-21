@@ -1,5 +1,11 @@
 # Versionshistorie
 
+## v0.5.0 – FreeRTOS im Digital Twin
+
+- Der C++-Adapter unterstützt Mutex, binäre und zählende Semaphore, FIFO-Queues, Prioritätsvererbung und Prioritätswechsel. Tasks lassen sich pausieren, fortsetzen und löschen.
+- Die Thread-Ansicht zeigt Zustände, Ressourcen und Mutex-Besitzer. Eine Warnung markiert unbegrenzte zyklische Mutex-Abhängigkeiten.
+- Ein [ausführbares Beispiel](docs/FREERTOS.md) erklärt den Ablauf und die Grenzen der Simulation.
+
 ## v0.4.0 – Neue Simulatoroberfläche
 
 - Die Kopfzeile zeigt Projekt und Programmstatus. Der vollständige Pfad erscheint beim Zeigen auf den Projektnamen.

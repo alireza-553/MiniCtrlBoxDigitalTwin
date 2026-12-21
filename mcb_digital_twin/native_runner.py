@@ -13,8 +13,10 @@ import time
 from uuid import uuid4
 
 try:
+    from .desktop_rtos import RTOS
     from .desktop_peripherals import STORAGE, EEPROM, TWAI, MINICTRLBOX_PERIPHERALS
 except ImportError:
+    from desktop_rtos import RTOS
     from desktop_peripherals import STORAGE, EEPROM, TWAI, MINICTRLBOX_PERIPHERALS
 
 
@@ -53,137 +55,7 @@ inline unsigned long millis() {
  static auto start=std::chrono::steady_clock::now();
  return (unsigned long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-start).count();
 }
-namespace twinTasks {
-using Clock = std::chrono::steady_clock;
-struct Task {
- unsigned priority;
- std::string name;
- unsigned id = 0;
- Clock::time_point readyAt{};
-};
-
-struct Dispatch {
- unsigned id, priority;
- std::string name;
- std::int64_t startUs, endUs = -1;
- std::string interruptedBy;
-};
-
-// The host threads retain their C++ stacks. Only the selected task runs
-// user code, and it hands over control at the adapter's scheduling points.
-struct Scheduler {
- std::mutex mutex;
- std::condition_variable changed;
- std::vector<Task*> waiting;
- Task* running = nullptr;
- Task* yielding = nullptr;
- unsigned lastTaskId = 0;
- std::deque<Dispatch> trace;
- std::int64_t traceStartUs = 0;
- const Clock::time_point epoch = Clock::now();
-
- std::int64_t elapsedUs(Clock::time_point time) const {
-  return std::chrono::duration_cast<std::chrono::microseconds>(time-epoch).count();
- }
-
- void finishDispatch(Clock::time_point now) {
-  if (!trace.empty() && trace.back().endUs < 0) trace.back().endUs = elapsedUs(now);
-  running = nullptr;
- }
-
- void awaitTurn(Task& task, std::unique_lock<std::mutex>& lock) {
-  for (;;) {
-   const auto now = Clock::now();
-   Task* next = nullptr;
-   auto wake = Clock::time_point::max();
-   if (!running) {
-    for (auto* candidate : waiting) {
-     if (candidate->readyAt > now) wake = std::min(wake, candidate->readyAt);
-     else if (!next || candidate->priority > next->priority) next = candidate;
-    }
-    if (next == &task) {
-     waiting.erase(std::find(waiting.begin(), waiting.end(), next));
-     running = next;
-     if (lastTaskId) {
-      const auto time = elapsedUs(now);
-      if (trace.empty()) traceStartUs = time;
-      // A zero-delay yield that immediately selects the same task has no
-      // visible switch. Preserve real waits and interruptions in the trace.
-      if (yielding == next && !trace.empty() && trace.back().id == next->id
-          && trace.back().interruptedBy.empty() && time-trace.back().endUs <= 50) {
-       trace.back().endUs = -1;
-      } else {
-       trace.push_back({next->id, next->priority, next->name, time, -1, {}});
-       if (trace.size() > 256) {
-        traceStartUs = trace.front().endUs;
-        trace.pop_front();
-       }
-      }
-     }
-     yielding = nullptr;
-     return;
-    }
-   }
-   if (wake == Clock::time_point::max()) changed.wait(lock);
-   else changed.wait_until(lock, wake);
-  }
- }
-
- void acquire(Task& task) {
-  std::unique_lock<std::mutex> lock(mutex);
-  task.readyAt = Clock::now();
-  waiting.push_back(&task);
-  changed.notify_all();
-  awaitTurn(task, lock);
- }
-
- void release() {
-  std::lock_guard<std::mutex> lock(mutex);
-  yielding = nullptr;
-  finishDispatch(Clock::now());
-  changed.notify_all();
- }
-
- void reschedule(Task& task, Clock::time_point now, Clock::duration duration,
-                 std::unique_lock<std::mutex>& lock) {
-  task.readyAt = now + duration;
-  waiting.push_back(&task);
-  yielding = duration == Clock::duration::zero() ? &task : nullptr;
-  finishDispatch(now);
-  changed.notify_all();
-  awaitTurn(task, lock);
- }
-
- void pause(Task& task, Clock::duration duration) {
-  std::unique_lock<std::mutex> lock(mutex);
-  reschedule(task, Clock::now(), duration, lock);
- }
-
- void checkpoint(Task& task) {
-  std::unique_lock<std::mutex> lock(mutex);
-  const auto now = Clock::now();
-  const Task* higherReady = nullptr;
-  for (const auto* candidate : waiting) {
-   if (candidate->readyAt <= now && candidate->priority > task.priority
-       && (!higherReady || candidate->priority > higherReady->priority)) higherReady = candidate;
-  }
-  if (!higherReady) return;
-  if (!trace.empty() && trace.back().endUs < 0) trace.back().interruptedBy = higherReady->name;
-  reschedule(task, now, Clock::duration::zero(), lock);
- }
-};
-
-inline Scheduler scheduler;
-inline thread_local Task* current = nullptr;
-inline void checkpoint() {
- if (current) scheduler.checkpoint(*current);
-}
-inline void pause(Clock::duration duration) {
- if (current) scheduler.pause(*current, duration);
- else std::this_thread::sleep_for(duration);
-}
-}
-
+''' + RTOS + r'''
 inline void (*twinDuringDelay)()=nullptr;
 inline thread_local bool twinRunnerThread=false;
 inline void delay(unsigned long ms) {
@@ -201,49 +73,11 @@ inline void delay(unsigned long ms) {
   twinTasks::pause(std::min(remaining,duration_cast<twinTasks::Clock::duration>(milliseconds(100))));
  }
 }
-using TaskFunction_t=void (*)(void*);
-using TaskHandle_t=void*;
-using BaseType_t=int;
-using UBaseType_t=unsigned;
-constexpr BaseType_t pdPASS=1, pdFAIL=0;
 inline void vTaskDelay(unsigned long ms) {
  if(twinRunnerThread) delay(ms);
  else twinTasks::pause(std::chrono::milliseconds(ms));
 }
 inline void taskYIELD() { vTaskDelay(0); }
-inline BaseType_t xTaskCreate(TaskFunction_t function,const char* name,uint32_t,void* parameter,UBaseType_t priority,TaskHandle_t* handle) {
- if(!function)return pdFAIL;
- try {
-  using namespace twinTasks;
-  auto task=std::make_shared<Task>(Task{priority, name && *name ? std::string(name).substr(0,32) : "Task"});
-  std::unique_lock<std::mutex> lock(scheduler.mutex);
-  task->id=scheduler.lastTaskId+1;
-  task->readyAt=Clock::now();
-  scheduler.waiting.push_back(task.get());
-  try {
-   std::thread([task,function,parameter] {
-    {
-     std::unique_lock<std::mutex> lock(scheduler.mutex);
-     scheduler.awaitTurn(*task, lock);
-    }
-    current=task.get();
-    function(parameter);
-    scheduler.release();
-   }).detach();
-  } catch(...) {
-   scheduler.waiting.pop_back();
-   throw;
-  }
-  scheduler.lastTaskId=task->id;
-  scheduler.changed.notify_all();
-  lock.unlock();
-  if(handle)*handle=nullptr;
- } catch(...) {
-  return pdFAIL;
- }
- if(twinTasks::current && priority>twinTasks::current->priority) twinTasks::checkpoint();
- return pdPASS;
-}
 '''
 
 MINICTRLBOX = r'''
@@ -355,17 +189,11 @@ extern void loop();
 void quoted(const std::string& value){
  std::cout<<'"';for(unsigned char c:value){if(c=='"'||c=='\\')std::cout<<'\\'<<c;else if(c>=32&&c<127)std::cout<<c;else{char escaped[7];snprintf(escaped,sizeof(escaped),"\\u%04x",c);std::cout<<escaped;}}std::cout<<'"';
 }
-void snapshot(bool waiting=false){
- std::cout<<"{\"waiting\":"<<(waiting?"true":"false")<<",\"pins\":[";for(int i=0;i<8;i++){if(i)std::cout<<',';std::cout<<twinPins[i];}
- std::cout<<"],\"rgb\":[";for(int i=0;i<6;i++){if(i)std::cout<<',';std::cout<<twinRGB[i];}
- std::cout<<"],\"remote\":"<<twinRemote<<",\"slb\":"<<twinSLBLEDs<<",\"keypad_leds\":"<<twinKeyPadLEDs<<",\"keypad_beeper\":"<<(twinKeyPadBeeper?"true":"false")<<",\"oled\":[";for(int i=0;i<8;i++){if(i)std::cout<<',';quoted(twinOLED[i]);}std::cout<<"]";
- if(twinStorageDirty){
-  std::cout<<",\"storage\":{\"project\":";quoted(twinProjectName);std::cout<<",\"memory\":[";
-  for(size_t i=0;i<twinEEPROM.size();i++){if(i)std::cout<<',';std::cout<<unsigned(twinEEPROM[i]);}
-  std::cout<<"]}";twinStorageDirty=false;
- }
+void reportTasks(){
  const auto& scheduler=twinTasks::scheduler;
- if(!scheduler.trace.empty()){
+ const bool showTasks=scheduler.lastTaskId || twinTasks::current->resource ||
+                      twinTasks::current->suspended || twinTasks::current->ended;
+ if(showTasks){
   std::cout<<",\"task_clock_us\":"<<scheduler.elapsedUs(twinTasks::Clock::now())
            <<",\"task_trace_start_us\":"<<scheduler.traceStartUs;
  }
@@ -381,7 +209,43 @@ void snapshot(bool waiting=false){
   }
   std::cout<<'}';
  }
- std::cout<<"],\"can_tx\":[";first=true;
+ std::cout<<"],\"task_states\":[";
+ first=true;
+ const auto now=twinTasks::Clock::now();
+ if(showTasks)for(const auto& item:scheduler.tasks){
+  const auto& task=*item;
+  if(!first)std::cout<<',';
+  first=false;
+  const char* status=task.ended?"ended":task.suspended?"paused":scheduler.running==&task?"active":
+                     task.readyAt>now?"blocked":"ready";
+  std::cout<<"{\"id\":"<<task.id<<",\"base\":"<<task.base<<",\"priority\":"<<task.priority<<",\"name\":";
+  quoted(task.name);
+  std::cout<<",\"status\":";quoted(status);
+  if(auto* r=task.resource){
+   std::cout<<",\"resource\":";quoted(r->name());
+   std::cout<<",\"count\":"<<r->count<<",\"capacity\":"<<r->capacity<<",\"sending\":"<<int(task.sending);
+   if(task.owner())std::cout<<",\"owner\":"<<task.owner()->id;
+   if(task.cycle())std::cout<<",\"deadlock\":true";
+  }
+  std::cout<<'}';
+ }
+ std::cout<<"]";
+}
+void snapshot(bool waiting=false,bool locked=false){
+ std::cout<<"{\"waiting\":"<<(waiting?"true":"false")<<",\"pins\":[";for(int i=0;i<8;i++){if(i)std::cout<<',';std::cout<<twinPins[i];}
+ std::cout<<"],\"rgb\":[";for(int i=0;i<6;i++){if(i)std::cout<<',';std::cout<<twinRGB[i];}
+ std::cout<<"],\"remote\":"<<twinRemote<<",\"slb\":"<<twinSLBLEDs<<",\"keypad_leds\":"<<twinKeyPadLEDs<<",\"keypad_beeper\":"<<(twinKeyPadBeeper?"true":"false")<<",\"oled\":[";for(int i=0;i<8;i++){if(i)std::cout<<',';quoted(twinOLED[i]);}std::cout<<"]";
+ if(twinStorageDirty){
+  std::cout<<",\"storage\":{\"project\":";quoted(twinProjectName);std::cout<<",\"memory\":[";
+  for(size_t i=0;i<twinEEPROM.size();i++){if(i)std::cout<<',';std::cout<<unsigned(twinEEPROM[i]);}
+  std::cout<<"]}";twinStorageDirty=false;
+ }
+ if(locked)reportTasks();
+ else {
+  std::lock_guard<std::mutex> lock(twinTasks::scheduler.mutex);
+  reportTasks();
+ }
+ std::cout<<",\"can_tx\":[";bool first=true;
  while(!twinCANOutgoing.empty()){auto frame=twinCANOutgoing.front();twinCANOutgoing.pop_front();if(!first)std::cout<<',';first=false;
   std::cout<<"{\"id\":"<<frame.id<<",\"extended\":"<<(frame.extended?"true":"false")<<",\"data\":[";
   for(int i=0;i<frame.size;i++){if(i)std::cout<<',';std::cout<<unsigned(frame.data[i]);}std::cout<<"]}";
@@ -398,7 +262,13 @@ int main(int argc,char** argv){
  std::cin.ignore(100000,'\n');
  if(argc>1&&std::string(argv[1])=="--debug-wait"){std::string gate;if(!std::getline(std::cin,gate)||gate!="go")return 0;}
  twinDuringDelay=[](){snapshot(true);};
- twinTasks::Task mainTask{1, "loopTask"};
+ twinTasks::heartbeat=[](){
+  if(!twinTasks::scheduler.running){snapshot(true,true);return;}
+  std::cout<<"{\"waiting\":true,\"partial\":true";
+  reportTasks();
+  std::cout<<"}"<<std::endl;
+ };
+ auto& mainTask=*twinTasks::scheduler.tasks.emplace_back(std::make_shared<twinTasks::Task>(twinTasks::Task{1,"loopTask"}));
  twinTasks::current=&mainTask;
  twinRunnerThread=true;
  twinTasks::scheduler.acquire(mainTask);
@@ -536,7 +406,7 @@ class NativeProgram:
             self.can_pending.append((identifier, payload))
 
     def _peripheral_output(self, snapshot):
-        for entry in snapshot.get("task_trace", []):
+        for entry in snapshot.get("task_trace", []) + snapshot.get("task_states", []):
             # The C++ protocol escapes UTF-8 names byte by byte.
             for key in ("name", "interrupted_by"):
                 if key in entry:
@@ -574,6 +444,9 @@ class NativeProgram:
         self.build = self.build_parent / ("mcb-native-" + uuid4().hex)
         self.build.mkdir()
         build = self.build
+        (build / "freertos").mkdir()
+        for header in ("FreeRTOS", "task", "queue", "semphr"):
+            (build / "freertos" / (header + ".h")).write_text('#include "Arduino.h"\n', encoding="utf-8")
         (build / "Arduino.h").write_text(ARDUINO, encoding="utf-8")
         (build / "MiniCtrlBox.h").write_text(MINICTRLBOX, encoding="utf-8")
         (build / "TwinStorage.h").write_text(STORAGE, encoding="utf-8")
@@ -653,6 +526,8 @@ class NativeProgram:
             try:
                 snapshot = json.loads(messages.get(timeout=.1))
                 self._peripheral_output(snapshot)
+                if snapshot.pop("partial", False):
+                    snapshot = {**(self.snapshot or {}), **snapshot}
                 self.waiting = snapshot.pop("waiting", False)
                 if self.waiting:
                     self.snapshot = snapshot

@@ -6,6 +6,8 @@ Auch die zusätzliche Pause von 20 ms nach jedem `loop()`-Durchlauf entfällt be
 
 ## Thread-Prioritäten
 
+Für Mutex, Semaphore, Nachrichten und Wartezustände gibt es eine [FreeRTOS-Anleitung mit C++-Beispiel](FREERTOS.md).
+
 Sobald Task-Ausführungszeiten vorliegen, erscheint in der Weboberfläche **Thread-Prioritäten**. Mit **Zeitfenster** wechselst du zwischen 2 s, 500 ms und 100 ms. **Ansicht anhalten** friert das Diagramm zum Lesen ein. Das C++-Programm läuft währenddessen weiter. Auch die angehaltene Ansicht lässt sich zoomen.
 
 Die Taskspuren bleiben während des Programmlaufs sichtbar. Gelbe Kanten markieren Unterbrechungen durch höher priorisierte Tasks. Bei der Fortsetzung beginnt auf derselben Spur eine neue Fläche. Die Zeile **Leerlauf** markiert aufgezeichnete Zeiten, in denen kein Task aktiv war. Schraffierte Flächen zeigen Bereiche außerhalb der Aufzeichnung.

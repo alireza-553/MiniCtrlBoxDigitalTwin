@@ -1,5 +1,7 @@
 # Demonstrationen
 
+Im Einzelprojekt [freertos](freertos) kannst du beobachten, wie ein Sensor eine Nachricht sendet und vorübergehend die Priorität der Auswertung erbt. Die [Anleitung](../docs/FREERTOS.md) erklärt die Zustände im Diagramm.
+
 Das gemeinsame Projekt [module-demo](module-demo) enthält Kreuzungsmodul, SwitchLEDBoard, Thread-Blinker und Gleis-Sprung in einem Programm. Für Kreuzungsmodul und SwitchLEDBoard gibt es auch Einzelprojekte. Alle verwenden MiniCtrlBoxLib 6.12.1 und lassen sich im Digital Twin oder auf dem ESP32-C3 ausführen.
 
 ## Alle Demonstrationen einmal laden
