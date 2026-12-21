@@ -2,7 +2,7 @@
   "name": "mcb-digital-twin",
   "displayName": "MiniCtrlBox Digital Twin",
   "description": "Startet, testet und öffnet Python-Digitalzwillinge für MiniCtrlBox-Projekte.",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "publisher": "itt56-local",
   "icon": "media/mcb-icon.png",
   "license": "UNLICENSED",

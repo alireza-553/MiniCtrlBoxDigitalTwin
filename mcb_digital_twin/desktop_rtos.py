@@ -16,13 +16,13 @@ namespace twinTasks {
 using Clock = std::chrono::steady_clock;
 struct Task;
 struct Resource {
- enum Kind { Mutex, Binary, Counting, Queue } kind;
+ enum Kind { Mutex, Binary, Counting, Queue, Events } kind;
  unsigned id, capacity, width, count;
  Task* owner=nullptr;
  std::deque<std::vector<unsigned char>> messages;
  bool deleted=false;
  std::string name() const {
-  const char* labels[]={"Mutex","Binary","Counting","Queue"};
+  const char* labels[]={"Mutex","Binary","Counting","Queue","Event Group"};
   return std::string(labels[kind])+" #"+std::to_string(id);
  }
 };
@@ -33,6 +33,16 @@ struct Task {
  Clock::time_point readyAt{};
  Resource* resource=nullptr;
  bool sending=false, suspended=false, ended=false;
+ unsigned mask=0, matched=0, notification=0;
+ bool all=false, clear=false, pending=false, notifying=false;
+ unsigned stackBytes=8192;
+ uintptr_t stackOrigin=0, peak=0;
+ void sampleStack(){
+  char local;
+  const auto addr=reinterpret_cast<uintptr_t>(&local);
+  if(stackOrigin)peak=std::max(peak,addr>stackOrigin?addr-stackOrigin:stackOrigin-addr);
+  else stackOrigin=addr;
+ }
  Task* owner() const { return resource ? resource->owner : nullptr; }
  bool cycle() const {
   // A finite timeout breaks a wait cycle. Only flag members of a closed ring.
@@ -69,6 +79,16 @@ struct Scheduler {
  std::int64_t traceStartUs=0;
  const Clock::time_point epoch=Clock::now();
  Clock::time_point lastReport=epoch;
+ Clock::time_point sliceStart=epoch;
+ static constexpr size_t heapSize=320*1024;
+ size_t allocated=0;
+ size_t heapUsed() const {
+  size_t used=allocated;
+  for(auto& t:tasks)if(!t->ended)used+=t->stackBytes;
+  for(auto& r:resources)used+=size_t(r->capacity)*r->width;
+  return used;
+ }
+ size_t freeHeap() const {return heapSize-std::min(heapSize,heapUsed());}
  std::int64_t elapsedUs(Clock::time_point time) const {
   return std::chrono::duration_cast<std::chrono::microseconds>(time-epoch).count();
  }
@@ -127,6 +147,8 @@ struct Scheduler {
     if(next==&task){
      waiting.erase(std::find(waiting.begin(),waiting.end(),next));
      running=next;
+     sliceStart=now;
+     task.sampleStack();
      if(lastTaskId){
       const auto time=elapsedUs(now);
       if(trace.empty())traceStartUs=time;
@@ -166,6 +188,7 @@ struct Scheduler {
   changed.notify_all();
  }
  void park(Task& task,Clock::time_point until,std::unique_lock<std::mutex>& lock){
+  task.sampleStack();
   const auto now=Clock::now();
   task.readyAt=until;
   waiting.push_back(&task);
@@ -177,14 +200,26 @@ struct Scheduler {
  }
  void checkpoint(){
   std::unique_lock<std::mutex> lock(mutex);
+  current->sampleStack();
   const auto now=Clock::now();
   expire(now);
+  // A busy setup()/loop() can starve other tasks without returning to the
+  // command loop. Report from its checkpoints on the protocol thread only.
+  if(!current->id && lastTaskId && heartbeat && now-lastReport>=std::chrono::milliseconds(100)){
+   lastReport=now;
+   heartbeat();
+  }
   Task* higher=nullptr;
   for(auto* t:waiting)
    if(!t->suspended && t->readyAt<=now && t->priority>current->priority
       && (!higher || t->priority>higher->priority))higher=t;
-  if(!higher)return;
-  if(!trace.empty() && trace.back().endUs<0)trace.back().interruptedBy=higher->name;
+  if(!higher){
+   if(now-sliceStart<std::chrono::milliseconds(1))return;
+   const bool peer=std::any_of(waiting.begin(),waiting.end(),[&](Task* t){
+    return !t->suspended && t->readyAt<=now && t->priority==current->priority;
+   });
+   if(!peer)return;
+  }else if(!trace.empty() && trace.back().endUs<0)trace.back().interruptedBy=higher->name;
   park(*current,now,lock);
  }
  void end(Task& task){
@@ -253,13 +288,15 @@ inline void vTaskDelete(TaskHandle_t task){
  scheduler.end(*task);
  if(task==current)scheduler.awaitTurn(*task,lock);
 }
-inline BaseType_t xTaskCreate(TaskFunction_t function,const char* name,uint32_t,void* parameter,unsigned priority,TaskHandle_t* handle){
+inline BaseType_t xTaskCreate(TaskFunction_t function,const char* name,uint32_t stack,void* parameter,unsigned priority,TaskHandle_t* handle){
  if(!function)return pdFAIL;
  using namespace twinTasks;
  try {
   auto task=std::make_shared<Task>(Task{priority,name && *name ? std::string(name).substr(0,32) : "Task"});
   std::unique_lock<std::mutex> lock(scheduler.mutex);
   auto& tasks=scheduler.tasks;
+  if(stack>scheduler.freeHeap())return pdFAIL;
+  task->stackBytes=stack;
   if(tasks.size()>=64)tasks.erase(std::remove_if(tasks.begin(),tasks.end(),[](auto& t){return t->ended && t->id;}),tasks.end());
   task->id=scheduler.lastTaskId+1;
   task->readyAt=Clock::now();
@@ -293,6 +330,7 @@ namespace twinTasks {
 inline Resource* create(Resource::Kind kind,unsigned capacity,unsigned width,unsigned initial){
  if(!capacity || initial>capacity)return nullptr;
  std::lock_guard<std::mutex> lock(scheduler.mutex);
+ if(width && capacity>scheduler.freeHeap()/width)return nullptr;
  auto resource=std::make_shared<Resource>(Resource{kind,++scheduler.lastResourceId,capacity,width,initial});
  scheduler.resources.push_back(resource);
  return resource.get();

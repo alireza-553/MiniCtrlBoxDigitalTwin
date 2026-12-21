@@ -72,6 +72,8 @@ class SimulationController:
             "program_error": self.program.error,
             "program_debug": self.program.debug if running else None,
             "task_trace": snapshot.get("task_trace", []),
+            "heap_free": snapshot.get("heap_free", 0),
+            "heap_total": snapshot.get("heap_total", 0),
             "task_states": snapshot.get("task_states", []),
             "task_clock_us": snapshot.get("task_clock_us", 0),
             "task_trace_start_us": snapshot.get("task_trace_start_us", 0),
@@ -633,6 +635,7 @@ button:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visi
 <div class="task-chart" id="task-trace"></div>
 </div>
 <p id="task-interruption" hidden></p>
+<p id="task-memory"></p>
 <p id="task-deadlock" role="alert" hidden></p>
 <div id="task-states" aria-label="Task-Zustände und Abhängigkeiten"></div>
 </details>
@@ -921,7 +924,8 @@ function renderConnection(id,name,connected){
 let taskRun=null,lastTaskPaint=-Infinity;
 let displayedTasks=null, frozenTasks=null;
 const knownTasks=new Map();
-function renderTaskStates(tasks){
+function renderTaskStates(tasks,heap){
+ $('task-memory').textContent=heap?.total?'Heap-Modell · '+heap.free.toLocaleString('de-DE')+' von '+heap.total.toLocaleString('de-DE')+' B frei · Stack nach Desktop-Stichproben':'';
  const names={active:'Aktiv',ready:'Bereit',blocked:'Blockiert',paused:'Pausiert',ended:'Beendet'};
  const warning=$('task-deadlock');
  const cycle=tasks.filter(t=>t.deadlock).map(t=>t.name);
@@ -940,7 +944,11 @@ function renderTaskStates(tasks){
   line('b',t.name+' · '+names[t.status]);
   if(t.priority>t.base)line('strong','Priorität '+t.base+' → '+t.priority+' (geerbt)');
   else line('span','Priorität '+t.priority);
-  if(t.resource){
+  if(t.stack)line('span','Stack · '+t.peak+' / '+t.stack+' B');
+  if(t.starved_ms)line('strong','Starvation? Seit '+Math.floor(t.starved_ms/1000)+' s bereit');
+  if(t.notify)line('span','Wartet auf Benachrichtigung');
+  else if(t.mask)line('span',t.resource+' · '+(t.all?'alle':'mind. ein Bit')+' · 0x'+t.count.toString(16)+' / 0x'+t.mask.toString(16));
+  else if(t.resource){
    const owner=tasks.find(other=>other.id===t.owner);
    const resource=t.resource.replace('Binary','Binärsemaphor').replace('Counting','Zählsemaphor');
    line('span',resource+(owner?' → '+owner.name:' · '+t.count+'/'+t.capacity));
@@ -979,8 +987,8 @@ function renderTaskTrace(trace,now,recordedFrom,run,force=false){
  if(!force && paintTime-lastTaskPaint<100)return;
  lastTaskPaint=paintTime;
  const taskWindowUs=Number($('task-window').value);
- const frame=frozenTasks||{trace,now,recordedFrom,tasks:[...knownTasks.values()],run,states};
- renderTaskStates(frame.states);
+ const frame=frozenTasks||{trace,now,recordedFrom,tasks:[...knownTasks.values()],run,states,heap:{free:state.heap_free,total:state.heap_total}};
+ renderTaskStates(frame.states,frame.heap);
  displayedTasks=frame;
  ({trace,now,recordedFrom}=frame);
  const start=now-taskWindowUs;
