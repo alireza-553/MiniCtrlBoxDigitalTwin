@@ -1,22 +1,79 @@
 # MiniCtrlBox Digital Twin
 
-Dieses Projekt simuliert die reale **MiniCtrlBox**, die Herr **[Christoph Kilgenstein](https://github.com/chriskilgi)** entwickelt hat. Du erreichst ihn unter [Christoph.Kilgenstein@lehrer.technikerschule-erlangen.de](mailto:Christoph.Kilgenstein@lehrer.technikerschule-erlangen.de).
+Führe dein C++-Projekt in VS Code aus und beobachte direkt, wie dein Programm auf Taster und Schalter reagiert. Du kannst Ampeln steuern, OLED-Ausgaben prüfen und sehen, welcher Task gerade Rechenzeit erhält. Für die Simulation reicht dein Computer.
 
-> **Mit KI-Unterstützung entwickelt:** Dieses Projekt wurde mit Hilfe von künstlicher Intelligenz (OpenAI Codex) entwickelt und dokumentiert.
+**[VSIX herunterladen](https://github.com/alireza-553/MiniCtrlBoxDigitalTwin/releases/latest)** · [Installation](#erweiterung-installieren) · [Beispiele](examples/README.md) · [Bedienung](docs/BEDIENUNG.md) · [Begriffslexikon](docs/begriffe/README.md) · [Video](#video-vorschau)
 
-In VS Code kannst du MiniCtrlBox-Projekte im digitalen Zwilling mit OLED, Tastern und gekoppeltem Kreuzungsmodul ausführen und debuggen. Der originale C++-Quellcode steuert die simulierten Ausgänge. Über USB-JTAG kannst du Programme auch direkt auf der echten MiniCtrlBox debuggen.
+## Was lässt sich simulieren?
 
-**Zum Lernen:** Im [Begriffslexikon](docs/begriffe/README.md) findest du kurze Erklärungen, Beispiele und Lernaufgaben. Verlinkte Fachbegriffe in den Anleitungen führen direkt zum passenden Eintrag, etwa [Watchdog-Interrupt](docs/begriffe/README.md#watchdog-interrupt).
+Die Tabelle beschreibt den **Entwicklungsstand 0.6.0**. Die ersten acht Zeilen zeigen, was bereits mit **v0.3.32** funktioniert. Für die weiteren Funktionen vergleiche die Spalte **Stand** mit der Versionsnummer unter [Releases](https://github.com/alireza-553/MiniCtrlBoxDigitalTwin/releases/latest). Ist der Download älter, kannst du [diesen Quellstand als VSIX bauen](#entwicklung).
 
-**Zum Ausprobieren:** Das [gemeinsame Demoprojekt](examples/README.md#alle-demonstrationen-einmal-laden) enthält Kreuzungsmodul, SwitchLEDBoard, Thread-Blinker und das OLED-Spiel Gleis-Sprung. Beide Haupttaster zusammen wechseln die Demo im laufenden Programm. Für die Zusatzmodule stehen auch Einzelprojekte bereit.
+| Bereich | Was du ausprobieren kannst | Stand |
+| --- | --- | --- |
+| C++ und Arduino | Der Desktop-Compiler übersetzt dein Projekt mit `setup()` und `loop()`. Klassen, Vererbung, virtuelle Methoden, Arrays und Zeiger funktionieren als reguläres C++. | 0.3.32 |
+| MiniCtrlBox | Zwei Taster einzeln oder zusammen drücken, lokale LEDs steuern, digitale Ein- und Ausgänge lesen oder setzen. Das OLED zeigt acht Textzeilen mit bis zu 21 Zeichen. Ein Klick vergrößert die Anzeige. | 0.3.32 |
+| Kreuzungsmodul | Vier Taster abfragen und Fahrzeug- sowie Fußgängerampeln schalten. **Platine** und **Ampeln** zeigen dieselben Ausgänge. | 0.3.32 |
+| SwitchLEDBoard | Acht Kippschalter einlesen und acht LEDs einzeln ansteuern. | 0.3.32 |
+| Tastaturmodul | 16 Tasten abfragen, zwei LEDs und den Beeper steuern. | 0.3.32 |
+| EEPROM | Projektnamen, Bytes und eigene Datenstrukturen speichern und nach einem Neustart wieder einlesen. | 0.3.32 |
+| CAN / TWAI | Nachrichten mit Standard- oder Extended-ID und bis zu acht Datenbytes zwischen Oberfläche und C++-Programm austauschen. | 0.3.32 |
+| Threads und Zeitverlauf | Tasks mit Prioritäten starten, Wartezeiten und Unterbrechungen beobachten. Das Zeitraster zeigt auch Leerlauf. Du kannst es anhalten und zwischen 100 ms, 500 ms und 2 s wechseln. | 0.3.32 |
+| Modulansicht | Module in schmalen Fenstern untereinander mit Verbindungskabel anzeigen, helles oder dunkles Design und bei Unterstützung Vollbild wählen. | 0.4.0 |
+| Task-Steuerung | Prioritäten zur Laufzeit ändern, Tasks pausieren, fortsetzen und löschen. Die Anzeige unterscheidet bereit, aktiv, blockiert, pausiert und beendet. | 0.5.0 |
+| Synchronisation | Mutex, binäre und zählende Semaphore sowie FIFO-Warteschlangen verwenden. Beobachte, wer eine Sperre hält und wann eine niedrigere Priorität vorübergehend angehoben wird. | 0.5.0 |
+| Deadlocks | Eine Warnung erkennt unbegrenztes Warten auf einen eigenen Mutex oder einen geschlossenen Kreis von Mutex-Abhängigkeiten. | 0.5.0 |
+| Signale und Timer | Auf Tasterflanken an GPIO 0 und 3 reagieren, Timeralarme und Software-Timer auslösen, Ereignisbits in Event Groups kombinieren oder Tasks direkt benachrichtigen. | 0.6.0 |
+| Zeitscheiben und Starvation | Gleich priorisierte Tasks wechseln nach 1 ms am nächsten Wechselpunkt. Wartet ein bereiter Task mindestens eine Sekunde auf Rechenzeit, erscheint ein Hinweis. | 0.6.0 |
+| Speicher | Reservierte Stacks, Queue-Nutzdaten und `pvPortMalloc` im Heap-Modell verfolgen. Die Stack-Anzeige beruht auf Stichproben am PC. | 0.6.0 |
 
-Für einen schnellen Test kannst du [nur das Demoprojekt als ZIP herunterladen](https://github.com/alireza-553/MiniCtrlBoxDigitalTwin/releases/download/v0.3.20/module-demo-v0.3.20.zip). Entpacke die ZIP, öffne den Ordner `module-demo` in VS Code und wähle in der installierten MiniCtrlBox-Erweiterung **Digital Twin → Projekt laden und starten**. Mit **Beide Taster** wechselst du zwischen den vier Demos.
+**Grenzen der Simulation**
+Der Twin führt dein Programm als lokalen Prozess aus. Er modelliert einen CPU-Kern und ausgewählte Arduino-, MiniCtrlBox- und FreeRTOS-Funktionen. Elektrische Signale, exaktes ESP32-Timing, vollständige Funk- und Netzwerkfunktionen sowie beliebige Hardwarebibliotheken sind damit nicht abgedeckt. Für Messungen am Gerät gibt es das [USB-JTAG-Debugging](docs/HARDWARE_DEBUG.md).
 
-**[Aktuelle veröffentlichte Erweiterung herunterladen](https://github.com/alireza-553/MiniCtrlBoxDigitalTwin/releases/latest)**
+Die [Python-Bibliothek](mcb_digital_twin/mcb_simulation.py) enthält zusätzlich Modelle für Servos, Sensoren und Aktoren. Diese Klassen stehen im C++-Adapter nicht automatisch zur Verfügung.
 
-Das Repository ist öffentlich; zum Download ist keine GitHub-Anmeldung erforderlich. Die Erweiterung steht unter **Releases → Assets**, nicht unter Packages. „Source code“ ist der Quellcode und nicht die installierbare Erweiterung.
+## Welches Beispiel passt zu meiner Übung?
 
-Der Release-Link führt zur neuesten veröffentlichten Version. Ein Entwicklungsbranch oder eine offene PR kann bereits weitere Funktionen enthalten; diese stehen erst nach Veröffentlichung im Release-Paket zur Verfügung. Den Stand dieses Branches kannst du selbst [als VSIX bauen](#entwicklung).
+Öffne nach der [Installation](#erweiterung-installieren) den jeweiligen Projektordner in VS Code und wähle **Digital Twin → Projekt laden und starten**.
+
+| Projektordner | Erste Aufgabe |
+| --- | --- |
+| [module-demo](examples/module-demo) | Drücke beide Taster zusammen, um zwischen Kreuzung, SwitchLEDBoard, Thread-Blinker und dem OLED-Spiel Gleis-Sprung zu wechseln. |
+| [kreuzungsmodul](examples/kreuzungsmodul) | Verbinde das Kreuzungsmodul und vergleiche die Platinen- und Straßenansicht. |
+| [switch-led-board](examples/switch-led-board) | Verbinde das SwitchLEDBoard und ändere die Schalterstellungen. |
+| [freertos](examples/freertos) · ab 0.5.0 | Öffne **Thread-Prioritäten** und beobachte, wie der Sensor vorübergehend Priorität 4 erbt. |
+| [freertos-signale](examples/freertos-signale) · ab 0.6.0 | Verbinde die Kreuzung. Drücke die linke Taste der MiniCtrlBox und beobachte, wie Timer und Taste gemeinsam GPIO 1 schalten. |
+
+<details>
+<summary><strong>Thread-Anzeige aus dem Signalbeispiel ansehen</strong></summary>
+
+![Zeitverlauf mit Leerlauf, Speicherwerten und vier Tasks im Signalbeispiel](docs/images/freertos-signale.png)
+
+Der Timer hat bereits das Bit `0x2` gesetzt. Sobald du die linke Taste drückst, kommt das Bit `0x1` hinzu. Damit ist die Maske `0x3` vollständig und der Task **Ausgabe** kann weiterlaufen. Die [FreeRTOS-Anleitung](docs/FREERTOS.md) erklärt den Ablauf und die Grenzen der Messwerte.
+
+</details>
+
+## Voraussetzungen
+
+- VS Code ab **1.85**.
+- Python 3, erreichbar über `python` oder `python3`. Zusätzliche Python-Pakete sind nicht erforderlich.
+- Für C++-Projekte: **Visual Studio C++-Buildtools** unter Windows oder `g++`/`clang++`.
+- Ein MiniCtrlBox-Projekt mit `src/main.cpp`, das die vom Desktop-Adapter unterstützten Hardwarefunktionen verwendet.
+
+Eine physische MiniCtrlBox ist nicht erforderlich. Der Python-Simulator ist in der Erweiterung enthalten; das Repository muss zur Benutzung nicht geklont werden.
+
+## Erweiterung installieren
+
+![Installation: VSIX herunterladen, Erweiterungsansicht öffnen, aus VSIX installieren und Projekt öffnen](docs/images/install.svg)
+
+1. Die [aktuelle Release-Seite](https://github.com/alireza-553/MiniCtrlBoxDigitalTwin/releases/latest) öffnen und unter **Assets** die Datei mit der Endung **`.vsix`** herunterladen.
+2. In VS Code mit **Strg+Umschalt+X** die Erweiterungsansicht öffnen.
+3. Oben im Menü **… → Install from VSIX… / Aus VSIX installieren…** auswählen.
+4. Die heruntergeladene VSIX-Datei auswählen. Falls VS Code dazu auffordert, das Fenster neu laden.
+5. Über **Datei → Ordner öffnen…** deinen MiniCtrlBox-Projektordner öffnen.
+
+Unter Windows in den VS-Code-Einstellungen nach **`mcbDigitalTwin.pythonPath`** suchen und bei Bedarf `python` oder den [vollständigen Pfad](docs/begriffe/README.md#pfad) zur `python.exe` eintragen. Mit `python --version` im Terminal die Installation prüfen.
+
+Bei einem Update die neue VSIX installieren und das VS-Code-Fenster neu laden. Einen bereits laufenden Twin über **Digital Twin beenden** stoppen und danach erneut starten, damit auch der mitgelieferte Simulator aktualisiert ist.
 
 ## Video-Vorschau
 
@@ -138,6 +195,8 @@ Die Folien stehen zum Scrollen untereinander. Ein Klick auf ein Bild öffnet sei
 
 ## Vorschau
 
+Die folgenden Gerätebilder zeigen eine frühere Oberfläche. In der aktuellen Ansicht wählst du **Kreuzungsmodul**, **SwitchLEDBoard** oder **Tastaturmodul** aus. Wegen der gemeinsamen I²C-Adresse lässt sich jeweils eine Erweiterung verbinden. Ein erneuter Klick trennt sie.
+
 ### MiniCtrlBox und Kreuzungsmodul
 
 ![Digitaler Zwilling mit MiniCtrlBox und verbundenem Kreuzungsmodul](docs/images/modules.png)
@@ -150,40 +209,11 @@ MiniCtrlBox und Kreuzungsmodul koppeln über ihre seitlichen Steckverbinder zu e
 
 Mit **Platine / Ampeln** oben rechts am Kreuzungsmodul zwischen Platine und Straßenansicht wechseln. Je eine Fahrzeug- und Fußgängerampel bilden ein Paar am gemeinsamen Mast. Beide Ansichten zeigen dieselben Programmausgänge. Ohne laufendes Anwenderprogramm bleiben alle Ampeln aus, wie in dieser Vorschau.
 
-### Erweiterungen im Entwicklungsstand 0.3.14
-
-Die kompakte Geräteauswahl bietet **Kreuzungsmodul**, **SwitchLEDBoard** und **Tastaturmodul**. Ein Klick verbindet die Erweiterung mit der MiniCtrlBox, ein weiterer trennt sie. Die verbundene Erweiterung erscheint mit der MiniCtrlBox in einer gemeinsamen Karte; der Anschluss liegt jeweils links an der Erweiterung. **Ansicht** und **Einstellungen** sind direkt in der Karte erreichbar.
-
-Das SwitchLEDBoard besitzt acht Kippschalter und acht LEDs. Das Tastaturmodul bietet 16 Tasten, zwei LEDs und einen Beeper. Wegen ihrer gemeinsamen I²C-Adresse kann jeweils nur eine dieser Erweiterungen verbunden sein. Die Ausgänge werden ausschließlich vom Anwenderprogramm gesteuert.
-
-## Voraussetzungen
-
-- VS Code ab **1.85**.
-- Python 3, erreichbar über `python` oder `python3`. Zusätzliche Python-Pakete sind nicht erforderlich.
-- Für C++-Projekte: **Visual Studio C++-Buildtools** unter Windows oder `g++`/`clang++`.
-- Ein MiniCtrlBox-Projekt mit `src/main.cpp`, das die vom Desktop-Adapter unterstützten Hardwarefunktionen verwendet.
-
-Eine physische MiniCtrlBox ist nicht erforderlich. Der Python-Simulator ist in der Erweiterung enthalten; das Repository muss zur Benutzung nicht geklont werden.
-
-## Erweiterung installieren
-
-![Installation: VSIX herunterladen, Erweiterungsansicht öffnen, aus VSIX installieren und Projekt öffnen](docs/images/install.svg)
-
-1. Die [aktuelle Release-Seite](https://github.com/alireza-553/MiniCtrlBoxDigitalTwin/releases/latest) öffnen und unter **Assets** die Datei mit der Endung **`.vsix`** herunterladen.
-2. In VS Code mit **Strg+Umschalt+X** die Erweiterungsansicht öffnen.
-3. Oben im Menü **… → Install from VSIX… / Aus VSIX installieren…** auswählen.
-4. Die heruntergeladene VSIX-Datei auswählen. Falls VS Code dazu auffordert, das Fenster neu laden.
-5. Über **Datei → Ordner öffnen…** deinen MiniCtrlBox-Projektordner öffnen.
-
-Unter Windows in den VS-Code-Einstellungen nach **`mcbDigitalTwin.pythonPath`** suchen und bei Bedarf `python` oder den [vollständigen Pfad](docs/begriffe/README.md#pfad) zur `python.exe` eintragen. Mit `python --version` im Terminal die Installation prüfen.
-
-Bei einem Update die neue VSIX installieren und das VS-Code-Fenster neu laden. Einen bereits laufenden Twin über **Digital Twin beenden** stoppen und danach erneut starten, damit auch der mitgelieferte Simulator aktualisiert ist.
-
-## Projekt hochladen und benutzen
+## Projekt laden und starten
 
 ### Hinweise auf neue Versionen
 
-Ab Version **0.3.16** kann die Erweiterung auf neuere öffentliche GitHub-Releases hinweisen. Ab **0.3.19** prüft sie etwa 15 Sekunden nach jedem VS-Code-Start, auch wenn die letzte Prüfung weniger als 24 Stunden zurückliegt. Solange das Fenster geöffnet bleibt, prüft sie danach einmal täglich. Ist das Release neuer als die installierte Version, erscheint zuerst ein Hinweis: **Herunterladen und installieren**, **Release ansehen** oder **Später**. Vor der Zustimmung wird kein VSIX heruntergeladen oder installiert. GitHub-Anmeldung und Zugriffstoken sind dafür nicht nötig.
+Die Erweiterung prüft etwa 15 Sekunden nach jedem VS-Code-Start, auch wenn die letzte Prüfung weniger als 24 Stunden zurückliegt. Solange das Fenster geöffnet bleibt, prüft sie danach einmal täglich. Ist das Release neuer als die installierte Version, erscheint zuerst ein Hinweis: **Herunterladen und installieren**, **Release ansehen** oder **Später**. Vor der Zustimmung wird kein VSIX heruntergeladen oder installiert. GitHub-Anmeldung und Zugriffstoken sind dafür nicht nötig.
 
 Über **Werkzeuge → Nach Updates suchen** lässt sich die Prüfung jederzeit auslösen. Mit der Einstellung `mcbDigitalTwin.checkForUpdates` kann die automatische Prüfung ausgeschaltet werden. Netzwerkprobleme bei der Hintergrundprüfung stehen nur in der Ausgabe; bei manueller Prüfung werden Fehler angezeigt.
 
@@ -203,7 +233,7 @@ Die orangefarbenen Taster sind Programmeingänge. Ihre Wirkung hängt vom C++-Pr
 
 ### Beispiel: Ueb_2.7.3.4
 
-Mit dem geprüften Übungsprogramm startet die erste Fahrzeugampel rot. Der linke Taster an Modul 1 schaltet sie aus/ein, der rechte wechselt die Phase. Die zweite Fahrzeugampel und beide Fußgängerampeln bleiben dunkel, solange das Programm sie nicht ansteuert.
+Mit dem geprüften Übungsprogramm startet die erste Fahrzeugampel rot. Der linke Taster an der MiniCtrlBox schaltet sie aus/ein, der rechte wechselt die Phase. Die zweite Fahrzeugampel und beide Fußgängerampeln bleiben dunkel, solange das Programm sie nicht ansteuert.
 
 ## C++ mit Haltepunkten debuggen (ab Version 0.2.0)
 
@@ -238,9 +268,7 @@ Voraussetzungen: [PlatformIO IDE](docs/begriffe/README.md#platformio), ein Ardui
 
 Wenn das Übertragen oder Debuggen fehlschlägt, kannst du unter **Echte Hardware → Diagnosebericht speichern** einen lokalen [TXT-Bericht für die Fehlersuche](docs/HARDWARE_DEBUG.md#diagnosebericht-speichern) erstellen.
 
-Die ergänzte Umgebung erbt die Projektkonfiguration:
-
-Ab **0.3.11** verwendet **Übertragen und debuggen** einen [Debug-Build](docs/begriffe/README.md#debug-release) mit **`-O0`** (großes O, Ziffer Null) und `-g3 -ggdb3`. Die [Compileroptionen](docs/begriffe/README.md#compileroptionen) schalten die meisten Optimierungen ab und liefern Debug-Informationen. Dadurch lassen sich Einzelschritte besser dem Quellcode zuordnen. Im geprüften `OFF`-Zweig von `setPhase()` führte F10 danach von Zeile **87 → 89 → Aufrufer**, statt irreführend Zeile 67 anzuzeigen. Die normale Uploadumgebung bleibt unverändert; nach einer Änderung ist ein neuer Hardware-Debugstart einschließlich Build und Übertragung nötig.
+Die ergänzte Umgebung erbt die Projektkonfiguration. **Übertragen und debuggen** verwendet einen [Debug-Build](docs/begriffe/README.md#debug-release) mit **`-O0`** (großes O, Ziffer Null) und `-g3 -ggdb3`. Die [Compileroptionen](docs/begriffe/README.md#compileroptionen) schalten die meisten Optimierungen ab und liefern Debug-Informationen. Dadurch lassen sich Einzelschritte besser dem Quellcode zuordnen. Im geprüften `OFF`-Zweig von `setPhase()` führte F10 danach von Zeile **87 → 89 → Aufrufer**, statt irreführend Zeile 67 anzuzeigen. Die normale Uploadumgebung bleibt unverändert; nach einer Änderung ist ein neuer Hardware-Debugstart einschließlich Build und Übertragung nötig.
 
 Die [Optimierungsstufen `-O0`, `-Og`, `-O1` bis `-O3`, `-Os` und `-Ofast`](docs/begriffe/README.md#optimierung) erklärt das Begriffslexikon. Ablauf und geprüfte Grenzen stehen in der [Hardware-Anleitung](docs/HARDWARE_DEBUG.md#zeilenanzeige-bei-switch-und-break).
 
@@ -257,7 +285,9 @@ debug_init_break =
 
 Bei mehreren passenden Umgebungen fragt die Erweiterung nach der gewünschten. Bei mehreren angeschlossenen Espressif-USB-Geräten bitte die übrigen trennen, damit kein anderes Board programmiert wird. Ein anderer PlatformIO-Core ist über `mcbDigitalTwin.platformioPath` wählbar.
 
-### Treibereinrichtung für andere PCs
+<details>
+<summary>Treibereinrichtung für andere PCs</summary>
+
 
 Der digitale Zwilling braucht keinen USB-Treiber. Zum Debuggen der echten Hardware benötigt jeder PC dagegen einen funktionierenden USB-JTAG-Zugriff.
 
@@ -273,12 +303,15 @@ Bei `LIBUSB_ERROR_NOT_FOUND` kann OpenOCD die JTAG-Schnittstelle nicht öffnen. 
 
 Die technische Umsetzung und der Ablauf sind in [Hardware-Debugging und Treiberautomatik](docs/HARDWARE_DEBUG.md) beschrieben.
 
+</details>
+
 ## Bedienung und Einstellungen
 
 Die [Bedienungsanleitung](docs/BEDIENUNG.md) beschreibt alle Schaltflächen, Voraussetzungen und das Verhalten beim Hardware-Debugging. Das [Begriffslexikon](docs/begriffe/README.md) erklärt die Fachwörter dazu.
 
 | VS-Code-Einstellung | Standard | Zweck |
 | --- | --- | --- |
+| `mcbDigitalTwin.checkForUpdates` | `true` | Beim Start und danach täglich nach neuen Releases suchen. |
 | `mcbDigitalTwin.pythonPath` | `python3` | Python-Befehl oder vollständiger Interpreterpfad. |
 | `mcbDigitalTwin.openInsideVSCode` | `true` | Oberfläche innerhalb von VS Code öffnen. |
 | `mcbDigitalTwin.platformioPath` | leer | PlatformIO-Programmdatei; automatisch aus dem PlatformIO-Core bzw. PATH ermitteln. |
@@ -302,17 +335,17 @@ Für die normale Nutzung ist diese Datei nicht erforderlich.
 
 | Problem | Lösung |
 | --- | --- |
-| Python wird nicht gefunden | `mcbDigitalTwin.pythonPath` auf den funktionierenden Python-Befehl oder Interpreterpfad setzen. |
+| Python wird nicht gefunden | `mcbDigitalTwin.checkForUpdates` | `true` | Beim Start und danach täglich nach neuen Releases suchen. |
+| `mcbDigitalTwin.pythonPath` auf den funktionierenden Python-Befehl oder Interpreterpfad setzen. |
 | C++-Compiler fehlt | Visual Studio C++-Buildtools oder `g++`/`clang++` installieren. Details unter **Ausgabe → MiniCtrlBox Digital Twin** prüfen. |
 | Kein Anwenderprojekt gefunden | Ordner mit `src/main.cpp` öffnen. Ein äußerer Ordner mit genau einem solchen Unterprojekt wird ebenfalls erkannt. |
-| Ampeln bleiben dunkel | Programmstatus prüfen und Modul 2 verbinden. Nur programmierte Ausgänge leuchten. |
+| Ampeln bleiben dunkel | Programmstatus prüfen und das Kreuzungsmodul verbinden. Nur programmierte Ausgänge leuchten. |
 | Oberfläche öffnet sich nicht | Die aktuelle Simulator-Adresse unter **Ausgabe → MiniCtrlBox Digital Twin** öffnen und dort auf Startfehler prüfen. |
 
-Der Desktop-Adapter führt `setup()` und `loop()` als Prozess auf deinem Rechner aus. Er emuliert kein ESP32-Firmwareabbild. Unterstützt sind GPIO, OLED, Taster sowie ab 0.3.10 die unten beschriebenen EEPROM- und CAN-Funktionen. Ab 0.3.14 sind außerdem das SwitchLEDBoard als Modul 3 über `CPortExpRem` und das Tastaturmodul als Modul 4 über `CKeyPad` mit der MiniCtrlBoxLib-6.12-API verfügbar. Wegen der gemeinsamen I²C-Adresse kann jeweils nur eines der Zusatzmodule 2, 3 oder 4 verbunden sein. Andere Hardwarebibliotheken können Buildfehler verursachen.
+## EEPROM und CAN im C++-Programm
 
-### EEPROM und CAN im C++-Programm (ab 0.3.10)
-
-Für noch nicht veröffentlichte Funktionen den gewünschten Branch auschecken und die Erweiterung wie unter [Entwicklung](#entwicklung) beschrieben bauen und installieren.
+<details>
+<summary>Speicherpfade, unterstützte Aufrufe und CAN-Grenzen</summary>
 
 Der Twin lädt seinen projektbezogenen EEPROM bereits beim Start. **EEPROM speichern** funktioniert auch ohne laufendes C++-Programm; nach dem vollständigen Beenden und erneuten Öffnen ist der gespeicherte Projektname sofort wieder sichtbar. Das mit `--project-root` ausgewählte Projekt bestimmt den Speicher.
 
@@ -326,9 +359,11 @@ Bei laufendem C++-Programm sendet das CAN-Feld an dessen Eingang; **CAN empfange
 
 Dies ist eine Verhaltenssimulation: keine elektrischen Signale, Arbitration, Bus-Off-Simulation oder registergenaue ESP32-Emulation. Senden und Empfangen sind nicht blockierend; Timeout-Parameter werden nur zur Quellcodekompatibilität angenommen. Während `delay()` oder eines Debug-Halts eintreffende CAN-Frames werden bis zum nächsten `loop()`-Durchlauf gepuffert. Ein- und Ausgangspuffer halten jeweils bis zu 256 Frames. Weitere MiniCtrlBoxLib-/ESP-IDF-Aufrufe werden nicht automatisch unterstützt.
 
+</details>
+
 ## Entwicklung
 
-Ab **0.3.12** führt **Werkzeuge → Unit-Tests ausführen** die Tests von Erweiterung und Simulator lokal auf deinem PC aus. Ergebnisse und übersprungene Tests stehen in der Ausgabe. Der GitHub-Workflow ist deaktiviert; dafür entstehen keine GitHub-Actions-Rechenkosten. [Umfang und Voraussetzungen](docs/TESTS.md).
+**Werkzeuge → Unit-Tests ausführen** führt die Tests von Erweiterung und Simulator lokal auf deinem PC aus. Ergebnisse und übersprungene Tests stehen in der Ausgabe. Der GitHub-Workflow ist deaktiviert; dafür entstehen keine GitHub-Actions-Rechenkosten. [Umfang und Voraussetzungen](docs/TESTS.md).
 
 | Ordner | Inhalt |
 | --- | --- |
@@ -354,3 +389,9 @@ python vscode-extension/build_vsix.py
 ```
 
 Ergebnis: `vscode-extension/mcb-digital-twin-<Version>.vsix`; die Versionsnummer stammt aus `vscode-extension/package.json`. Dieses Paket über **Aus VSIX installieren…** installieren und das VS-Code-Fenster neu laden. Versionshistorie: [CHANGELOG.md](CHANGELOG.md).
+
+## Projekt und Mitwirkende
+
+Dieses Projekt simuliert die reale **MiniCtrlBox**, die Herr **[Christoph Kilgenstein](https://github.com/chriskilgi)** entwickelt hat. Du erreichst ihn unter [Christoph.Kilgenstein@lehrer.technikerschule-erlangen.de](mailto:Christoph.Kilgenstein@lehrer.technikerschule-erlangen.de).
+
+> **Mit KI-Unterstützung entwickelt:** Dieses Projekt wurde mit Hilfe von künstlicher Intelligenz (OpenAI Codex) entwickelt und dokumentiert.
